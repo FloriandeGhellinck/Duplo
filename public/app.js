@@ -76,12 +76,18 @@ function renderSummary() {
     `Catalogue : ${catalog.sets.length} constructions au catalogue.`;
 }
 
+let buildsCache = null;
 function renderBuilds() {
   const q = $("#build-search").value.trim().toLowerCase();
   const ignoreColor = $("#ignore-color").checked;
   const onlyBuildable = $("#only-buildable").checked;
-  const inv = inventory(ignoreColor);
-  let rows = catalog.sets.map((set) => ({ set, cov: coverage(set, inv, ignoreColor) }));
+  const cacheKey = `${catalog.sets.length}|${ignoreColor}|${JSON.stringify(state)}`;
+  if (!buildsCache || buildsCache.key !== cacheKey) {
+    const inv = inventory(ignoreColor);
+    buildsCache = { key: cacheKey,
+      rows: catalog.sets.map((set) => ({ set, cov: coverage(set, inv, ignoreColor) })) };
+  }
+  let rows = buildsCache.rows;
   if (q) rows = rows.filter(({ set }) =>
     set.name.toLowerCase().includes(q) || baseNum(set.num).startsWith(q));
   if (onlyBuildable) rows = rows.filter(({ cov }) => cov.pct === 1);
@@ -89,7 +95,7 @@ function renderBuilds() {
     b.cov.pct - a.cov.pct ||
     (a.cov.needed - a.cov.have) - (b.cov.needed - b.cov.have) ||
     b.set.year - a.set.year);
-  $("#builds").innerHTML = rows.slice(0, 120).map(({ set, cov }) => {
+  $("#builds").innerHTML = rows.slice(0, 60).map(({ set, cov }) => {
     const pct = Math.round(cov.pct * 100);
     const missingCount = cov.needed - cov.have;
     const badge = cov.pct === 1
@@ -138,7 +144,7 @@ function renderParts() {
     p.toLowerCase().includes(q) ||
     (catalog.partNames[p] || "").toLowerCase().includes(q));
   entries.sort((a, b) => b.qty - a.qty || a.p.localeCompare(b.p));
-  $("#parts").innerHTML = entries.slice(0, 200).map(({ p, c, qty }) => {
+  $("#parts").innerHTML = entries.slice(0, 100).map(({ p, c, qty }) => {
     const color = catalog.colors[String(c)] || { name: "?", rgb: "cccccc" };
     return `<div class="part">
       <img src="${esc(partImg.get(key(p, c)) || "")}" alt="" loading="lazy">
@@ -188,7 +194,13 @@ function openSet(num) {
   }).catch(() => {});
 }
 
-function renderAll() { renderSummary(); renderBuilds(); renderSets(); renderParts(); }
+function renderAll() {
+  renderSummary();
+  const active = document.querySelector(".view.active")?.id;
+  if (active === "view-builds") renderBuilds();
+  else if (active === "view-sets") renderSets();
+  else if (active === "view-parts") renderParts();
+}
 
 document.addEventListener("click", (e) => {
   const booklet = e.target.closest("[data-booklet]");
@@ -222,9 +234,14 @@ $("#tabs").addEventListener("click", (e) => {
   if (!btn) return;
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b === btn));
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${btn.dataset.view}`));
+  renderAll();
 });
+let searchTimer;
 for (const id of ["build-search", "set-search", "part-search"])
-  $(`#${id}`).addEventListener("input", renderAll);
+  $(`#${id}`).addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(renderAll, 200);
+  });
 for (const id of ["ignore-color", "only-buildable", "parts-owned-only"])
   $(`#${id}`).addEventListener("change", renderAll);
 $("#modal-close").addEventListener("click", () => { $("#modal").hidden = true; });
@@ -312,3 +329,5 @@ if (savedCatalog === "all" || savedCatalog === "catalog.json")
   $("#catalog-select").value = savedCatalog;
 loadCatalog($("#catalog-select").value).catch(() =>
   { $("#summary").textContent = "Impossible de charger le catalogue — lance le serveur local (voir README)."; });
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
