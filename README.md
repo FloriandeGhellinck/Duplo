@@ -52,3 +52,19 @@ page officielle de chaque set.
 
 Projet personnel, sans affiliation avec le groupe LEGO. LEGO® et DUPLO® sont des
 marques du groupe LEGO.
+
+## Base de données (Supabase)
+
+Le schéma vit dans `supabase/migrations/` : une migration SQL horodatée par
+changement, jamais d'édition d'une migration déjà appliquée.
+
+Appliquer les migrations sur le projet distant (une fois) :
+
+```bash
+npx supabase login          # ou SUPABASE_ACCESS_TOKEN
+npx supabase link --project-ref btvdriwhqwhjujjhrkim
+npx supabase db push
+```
+
+Alternative sans CLI : coller le contenu de la migration dans l'éditeur SQL
+du dashboard Supabase et cliquer Run.
