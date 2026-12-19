@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BriqueBox — mes DUPLO, mes constructions</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🧱 BriqueBox</h1>
+  <p id="summary">Chargement du catalogue…</p>
+</header>
+
+<nav id="tabs">
+  <button data-view="builds" class="active">Constructions</button>
+  <button data-view="sets">Mes boîtes</button>
+  <button data-view="parts">Mes pièces</button>
+</nav>
+
+<main>
+  <section id="view-builds" class="view active">
+    <div class="toolbar">
+      <input id="build-search" type="search" placeholder="Chercher une construction (nom ou numéro)…">
+      <label class="check"><input type="checkbox" id="ignore-color"> Ignorer les couleurs</label>
+      <label class="check"><input type="checkbox" id="only-buildable"> 100 % constructibles seulement</label>
+    </div>
+    <p class="hint">Classées par ce que tu peux déjà construire avec tes pièces, même pour les boîtes que tu n'as jamais achetées.</p>
+    <div id="builds" class="grid"></div>
+  </section>
+
+  <section id="view-sets" class="view">
+    <div class="toolbar">
+      <input id="set-search" type="search" placeholder="Ajouter une boîte : numéro ou nom (ex. 10914)…">
+    </div>
+    <div id="set-results" class="grid"></div>
+    <h2>Mes boîtes</h2>
+    <div id="owned-sets" class="grid"></div>
+  </section>
+
+  <section id="view-parts" class="view">
+    <div class="toolbar">
+      <input id="part-search" type="search" placeholder="Chercher une pièce (nom ou référence)…">
+      <label class="check"><input type="checkbox" id="parts-owned-only" checked> Seulement celles que j'ai</label>
+    </div>
+    <p class="hint">Ajuste avec + / − quand une pièce est perdue ou reçue en vrac. L'inventaire part de tes boîtes, les ajustements s'ajoutent par-dessus.</p>
+    <div id="parts" class="parts"></div>
+  </section>
+</main>
+
+<div id="modal" hidden>
+  <div id="modal-card">
+    <button id="modal-close" aria-label="Fermer">✕</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<footer>
+  Données catalogue : <a href="https://rebrickable.com/downloads" target="_blank" rel="noopener">Rebrickable</a>.
+  Notices PDF : site officiel LEGO. Projet personnel, sans affiliation avec le groupe LEGO.
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
