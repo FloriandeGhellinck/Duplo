@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BriqueBox — mes DUPLO, mes constructions</title>
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="theme-color" content="#e65100">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BriqueBox">
 </head>
 <body>
 <header>
@@ -45,6 +52,14 @@
     <div id="set-results" class="grid"></div>
     <h2>Mes boîtes</h2>
     <div id="owned-sets" class="grid"></div>
+    <h2>Sauvegarde</h2>
+    <p class="hint">Ta collection vit dans le navigateur de cet appareil. Exporte-la pour la garder en sécurité ou la transférer sur un autre appareil, puis importe le fichier là-bas.</p>
+    <div class="toolbar">
+      <button id="export-data" class="ghost" type="button">Exporter ma collection</button>
+      <button id="import-data" class="ghost" type="button">Importer une sauvegarde</button>
+      <input id="import-file" type="file" accept="application/json,.json" hidden>
+    </div>
+    <p id="backup-status" class="hint" role="status"></p>
   </section>
 
   <section id="view-parts" class="view">
