@@ -238,7 +238,7 @@ async function loadCatalog(file) {
   $("#summary").textContent = "Chargement du catalogue…";
   if (file === "all") {
     // Full catalog is split in chunks (GitHub file-size limit); merge them.
-    const chunks = await Promise.all([1, 2, 3].map(async (i) =>
+    const chunks = await Promise.all(['1a', '1b', 2, 3, 4, 5, 6].map(async (i) =>
       decode(await (await fetch(`catalog-all-${i}.json`)).json())));
     catalog = {
       sets: chunks.flatMap((c) => c.sets),
