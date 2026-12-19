@@ -175,15 +175,28 @@ function openSet(num) {
     <p class="meta">${baseNum(set.num)} · ${set.year} · ${esc(set.theme)} · ${set.numParts} pièces · constructible à ${pct} % avec ton inventaire actuel</p>
     ${missingHtml}
     <h3>Notice de montage (PDF officiel LEGO)</h3>
-    <p><a href="${pdfPage}" target="_blank" rel="noopener">Ouvrir la notice du ${baseNum(set.num)} sur LEGO.com</a>
-    — si l'aperçu ci-dessous reste vide, c'est le site LEGO qui bloque l'intégration, le lien fonctionne toujours.</p>
-    <iframe src="${pdfPage}" title="Notice LEGO ${baseNum(set.num)}" loading="lazy"></iframe>`;
+    <div id="booklets" class="toolbar"></div>
+    <iframe id="pdf-frame" src="/api/pdf?set=${baseNum(set.num)}&i=0"
+      title="Notice LEGO ${baseNum(set.num)}" loading="lazy"></iframe>
+    <p class="hint">Notice servie directement ici. <a href="${pdfPage}" target="_blank" rel="noopener">Version sur LEGO.com</a> si besoin.</p>`;
   $("#modal").hidden = false;
+  // Sets with several booklets get one button per booklet.
+  fetch(`/api/pdf?set=${baseNum(set.num)}&list=1`).then((r) => r.json()).then(({ booklets }) => {
+    if (booklets > 1)
+      $("#booklets").innerHTML = Array.from({ length: booklets }, (_, i) =>
+        `<button data-booklet="${i}">Livret ${i + 1}/${booklets}</button>`).join("");
+  }).catch(() => {});
 }
 
 function renderAll() { renderSummary(); renderBuilds(); renderSets(); renderParts(); }
 
 document.addEventListener("click", (e) => {
+  const booklet = e.target.closest("[data-booklet]");
+  if (booklet) {
+    const frame = $("#pdf-frame");
+    frame.src = frame.src.replace(/i=\d+/, `i=${booklet.dataset.booklet}`);
+    return;
+  }
   const t = e.target.closest("[data-open],[data-add-set],[data-remove-set],[data-set-qty],[data-part-qty]");
   if (!t) return;
   if (t.dataset.open) openSet(t.dataset.open);
@@ -253,9 +266,49 @@ async function loadCatalog(file) {
   renderAll();
 }
 
-$("#catalog-select").addEventListener("change", (e) =>
+const CATALOG_KEY = "briquebox-catalog";
+$("#catalog-select").addEventListener("change", (e) => {
+  localStorage.setItem(CATALOG_KEY, e.target.value);
   loadCatalog(e.target.value).catch(() =>
-    { $("#summary").textContent = "Impossible de charger le catalogue — lance le serveur local (voir README)."; }));
+    { $("#summary").textContent = "Impossible de charger le catalogue — lance le serveur local (voir README)."; });
+});
 
-loadCatalog("catalog.json").catch(() =>
-  { $("#summary").textContent = "Impossible de charger catalog.json — lance le serveur local (voir README)."; });
+// Backup: the collection only lives in this browser's localStorage, so let
+// Florian export it to a file and import it on another device.
+$("#export-data").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify({ app: "briquebox", version: 1, ...state }, null, 2)],
+    { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "briquebox-collection.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  $("#backup-status").textContent = "Sauvegarde exportée : briquebox-collection.json";
+});
+$("#import-data").addEventListener("click", () => $("#import-file").click());
+$("#import-file").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const clean = (obj) => obj && typeof obj === "object" && !Array.isArray(obj) &&
+      Object.values(obj).every((v) => Number.isFinite(v));
+    if (!clean(data.ownedSets) || !clean(data.adjustments)) throw new Error("format");
+    state = { ownedSets: data.ownedSets, adjustments: data.adjustments };
+    save();
+    renderAll();
+    $("#backup-status").textContent = "Sauvegarde importée, collection à jour ✅";
+  } catch {
+    $("#backup-status").textContent = "Ce fichier n'est pas une sauvegarde BriqueBox valide, rien n'a été modifié.";
+  }
+});
+
+// Restore the last catalog choice: without this, a classic LEGO set added
+// under "Tout LEGO" silently vanished from the inventory on reload, because
+// the app always restarted on the DUPLO-only catalog.
+const savedCatalog = localStorage.getItem(CATALOG_KEY);
+if (savedCatalog === "all" || savedCatalog === "catalog.json")
+  $("#catalog-select").value = savedCatalog;
+loadCatalog($("#catalog-select").value).catch(() =>
+  { $("#summary").textContent = "Impossible de charger le catalogue — lance le serveur local (voir README)."; });
