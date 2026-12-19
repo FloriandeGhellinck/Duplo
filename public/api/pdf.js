@@ -25,10 +25,21 @@ export default async function handler(req, res) {
   }
   const url = urls[Number(req.query.i || 0)];
   if (!url) return res.status(404).json({ error: "notice introuvable chez LEGO" });
-  const pdf = await fetch(url, { headers: { "User-Agent": UA } });
-  if (!pdf.ok) return res.status(502).json({ error: "PDF LEGO inaccessible" });
+  // Forward Range requests so PDF.js can stream pages instead of
+  // downloading the whole (sometimes 65 MB) booklet first.
+  const headers = { "User-Agent": UA };
+  if (req.headers.range) headers.Range = req.headers.range;
+  const pdf = await fetch(url, { headers });
+  if (!pdf.ok && pdf.status !== 206)
+    return res.status(502).json({ error: "PDF LEGO inaccessible" });
+  res.status(pdf.status);
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `inline; filename="${set}.pdf"`);
+  res.setHeader("Accept-Ranges", "bytes");
+  for (const h of ["content-length", "content-range"]) {
+    const v = pdf.headers.get(h);
+    if (v) res.setHeader(h, v);
+  }
   res.setHeader("Cache-Control", "s-maxage=604800, stale-while-revalidate=2592000");
   res.send(Buffer.from(await pdf.arrayBuffer()));
 }

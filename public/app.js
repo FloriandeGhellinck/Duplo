@@ -182,8 +182,15 @@ function openSet(num) {
     ${missingHtml}
     <h3>Notice de montage (PDF officiel LEGO)</h3>
     <div id="booklets" class="toolbar"></div>
-    <iframe id="pdf-frame" src="/api/pdf?set=${baseNum(set.num)}&i=0"
-      title="Notice LEGO ${baseNum(set.num)}" loading="lazy"></iframe>
+    <div id="pdf-viewer">
+      <div class="pdf-controls">
+        <button id="pdf-prev" aria-label="Page précédente">◀</button>
+        <span id="pdf-page">Chargement…</span>
+        <button id="pdf-next" aria-label="Page suivante">▶</button>
+        <button id="pdf-zoom" aria-label="Zoom">🔍</button>
+      </div>
+      <div id="pdf-stage"><canvas id="pdf-canvas"></canvas></div>
+    </div>
     <p class="hint">Notice servie directement ici. <a href="${pdfPage}" target="_blank" rel="noopener">Version sur LEGO.com</a> si besoin.</p>`;
   $("#modal").hidden = false;
   // Sets with several booklets get one button per booklet.
@@ -192,6 +199,7 @@ function openSet(num) {
       $("#booklets").innerHTML = Array.from({ length: booklets }, (_, i) =>
         `<button data-booklet="${i}">Livret ${i + 1}/${booklets}</button>`).join("");
   }).catch(() => {});
+  loadPdf(baseNum(set.num), 0);
 }
 
 function renderAll() {
@@ -204,11 +212,7 @@ function renderAll() {
 
 document.addEventListener("click", (e) => {
   const booklet = e.target.closest("[data-booklet]");
-  if (booklet) {
-    const frame = $("#pdf-frame");
-    frame.src = frame.src.replace(/i=\d+/, `i=${booklet.dataset.booklet}`);
-    return;
-  }
+  if (booklet) { loadPdf(pdfState.set, Number(booklet.dataset.booklet)); return; }
   const t = e.target.closest("[data-open],[data-add-set],[data-remove-set],[data-set-qty],[data-part-qty]");
   if (!t) return;
   if (t.dataset.open) openSet(t.dataset.open);
@@ -331,3 +335,77 @@ loadCatalog($("#catalog-select").value).catch(() =>
   { $("#summary").textContent = "Impossible de charger le catalogue — lance le serveur local (voir README)."; });
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// --- PDF book viewer (PDF.js, streamed page by page) ---
+const pdfState = { set: null, doc: null, page: 1, zoom: 1, rendering: false };
+let pdfjsLib = null;
+
+async function loadPdf(set, booklet) {
+  pdfState.set = set;
+  pdfState.page = 1;
+  pdfState.zoom = 1;
+  $("#pdf-page").textContent = "Chargement…";
+  if (!pdfjsLib) {
+    pdfjsLib = await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.mjs");
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.worker.min.mjs";
+  }
+  try {
+    pdfState.doc = await pdfjsLib.getDocument({
+      url: `/api/pdf?set=${set}&i=${booklet}`,
+      rangeChunkSize: 262144,
+    }).promise;
+    renderPdfPage();
+  } catch {
+    $("#pdf-page").textContent = "Notice introuvable chez LEGO pour ce set.";
+  }
+}
+
+async function renderPdfPage() {
+  const { doc, page } = pdfState;
+  if (!doc || pdfState.rendering) return;
+  pdfState.rendering = true;
+  const pdfPage = await doc.getPage(page);
+  const stage = $("#pdf-stage");
+  const base = pdfPage.getViewport({ scale: 1 });
+  const scale = (stage.clientWidth / base.width) * pdfState.zoom *
+    Math.min(window.devicePixelRatio || 1, 2);
+  const viewport = pdfPage.getViewport({ scale });
+  const canvas = $("#pdf-canvas");
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  canvas.style.width = `${viewport.width / Math.min(window.devicePixelRatio || 1, 2)}px`;
+  await pdfPage.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+  $("#pdf-page").textContent = `Page ${page} / ${doc.numPages}`;
+  pdfState.rendering = false;
+}
+
+function pdfTurn(delta) {
+  if (!pdfState.doc) return;
+  const next = Math.min(Math.max(1, pdfState.page + delta), pdfState.doc.numPages);
+  if (next !== pdfState.page) { pdfState.page = next; renderPdfPage(); }
+}
+
+document.addEventListener("click", (e) => {
+  if (e.target.id === "pdf-prev") pdfTurn(-1);
+  if (e.target.id === "pdf-next") pdfTurn(1);
+  if (e.target.id === "pdf-zoom") {
+    pdfState.zoom = pdfState.zoom === 1 ? 1.8 : 1;
+    renderPdfPage();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if ($("#modal").hidden) return;
+  if (e.key === "ArrowRight") pdfTurn(1);
+  if (e.key === "ArrowLeft") pdfTurn(-1);
+});
+let touchX = null;
+document.addEventListener("touchstart", (e) => {
+  if (e.target.id === "pdf-canvas") touchX = e.touches[0].clientX;
+}, { passive: true });
+document.addEventListener("touchend", (e) => {
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  if (Math.abs(dx) > 60) pdfTurn(dx < 0 ? 1 : -1);
+  touchX = null;
+}, { passive: true });
