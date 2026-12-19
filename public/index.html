@@ -17,6 +17,14 @@
 <header>
   <h1>🧱 BriqueBox</h1>
   <p id="summary">Chargement du catalogue…</p>
+  <div id="auth" class="toolbar">
+    <span id="auth-status" class="hint">Collection sur cet appareil seulement.</span>
+    <input id="auth-email" type="email" placeholder="Email" autocomplete="email">
+    <input id="auth-password" type="password" placeholder="Mot de passe" autocomplete="current-password">
+    <button id="auth-signin" class="ghost" type="button">Se connecter</button>
+    <button id="auth-signup" class="ghost" type="button">Créer un compte</button>
+    <button id="auth-signout" class="ghost" type="button" hidden>Se déconnecter</button>
+  </div>
 </header>
 
 <div class="toolbar" style="max-width:1100px;margin:auto;padding:0 16px">

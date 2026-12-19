@@ -412,3 +412,97 @@ document.addEventListener("touchend", (e) => {
   if (Math.abs(dx) > 60) pdfTurn(dx < 0 ? 1 : -1);
   touchX = null;
 }, { passive: true });
+
+// --- Compte + synchronisation Supabase ---
+const SUPABASE_URL = "https://btvdriwhqwhjujjhrkim.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Xw53ar6DZcCoveGNS6hLlA_iy3hoac9";
+let supabase = null;
+let currentUser = null;
+let syncTimer = null;
+
+const _saveLocal = save;
+save = function () {
+  _saveLocal();
+  if (currentUser) {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(pushCollection, 800);
+  }
+};
+
+async function pushCollection() {
+  if (!supabase || !currentUser) return;
+  const { error } = await supabase.from("user_collections").upsert({
+    user_id: currentUser.id, data: state, updated_at: new Date().toISOString(),
+  });
+  $("#auth-status").textContent = error
+    ? `Synchro impossible : ${error.message}`
+    : `Connecté : ${currentUser.email} · collection synchronisée ✓`;
+}
+
+async function pullCollection() {
+  const { data, error } = await supabase.from("user_collections")
+    .select("data").eq("user_id", currentUser.id).maybeSingle();
+  if (error) {
+    $("#auth-status").textContent = `Synchro impossible : ${error.message}`;
+    return;
+  }
+  if (data?.data) {
+    state = data.data;
+    _saveLocal();
+    if (catalog) renderAll();
+  } else {
+    await pushCollection(); // première connexion : on envoie la collection locale
+  }
+}
+
+function renderAuth() {
+  const logged = Boolean(currentUser);
+  $("#auth-email").hidden = logged;
+  $("#auth-password").hidden = logged;
+  $("#auth-signin").hidden = logged;
+  $("#auth-signup").hidden = logged;
+  $("#auth-signout").hidden = !logged;
+  if (logged) $("#auth-status").textContent = `Connecté : ${currentUser.email}`;
+  else $("#auth-status").textContent =
+    "Collection sur cet appareil seulement. Connecte-toi pour la retrouver partout.";
+}
+
+async function initAuth() {
+  const { createClient } = await import(
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+  const { data } = await supabase.auth.getSession();
+  currentUser = data.session?.user || null;
+  renderAuth();
+  if (currentUser) pullCollection();
+  supabase.auth.onAuthStateChange((_event, session) => {
+    const was = currentUser?.id;
+    currentUser = session?.user || null;
+    renderAuth();
+    if (currentUser && currentUser.id !== was) pullCollection();
+  });
+}
+
+async function authAction(kind) {
+  const email = $("#auth-email").value.trim();
+  const password = $("#auth-password").value;
+  if (!email || !password) {
+    $("#auth-status").textContent = "Entre ton email et un mot de passe.";
+    return;
+  }
+  $("#auth-status").textContent = "Un instant…";
+  const { error } = kind === "signup"
+    ? await supabase.auth.signUp({ email, password })
+    : await supabase.auth.signInWithPassword({ email, password });
+  if (error) $("#auth-status").textContent = `Oups : ${error.message}`;
+  else if (kind === "signup")
+    $("#auth-status").textContent =
+      "Compte créé ! Si on te demande de confirmer ton email, clique le lien reçu, puis connecte-toi.";
+}
+
+$("#auth-signin").addEventListener("click", () => authAction("signin"));
+$("#auth-signup").addEventListener("click", () => authAction("signup"));
+$("#auth-signout").addEventListener("click", () => supabase.auth.signOut());
+initAuth().catch(() => {
+  $("#auth-status").textContent = "Connexion au compte impossible pour le moment.";
+});
