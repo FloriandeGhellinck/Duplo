@@ -50,3 +50,5 @@ a { color:var(--accent); }
 #pdf-page { font-weight:600; min-width:110px; text-align:center; }
 #pdf-stage { overflow:auto; border:2px solid var(--line); border-radius:12px; background:#fff; text-align:center; max-height:75vh; }
 #pdf-canvas { display:block; margin:auto; }
+#pdf-stage { height: 68vh; display:flex; align-items:center; justify-content:center; }
+#pdf-canvas { max-width:none; }

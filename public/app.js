@@ -368,13 +368,16 @@ async function renderPdfPage() {
   const pdfPage = await doc.getPage(page);
   const stage = $("#pdf-stage");
   const base = pdfPage.getViewport({ scale: 1 });
-  const scale = (stage.clientWidth / base.width) * pdfState.zoom *
-    Math.min(window.devicePixelRatio || 1, 2);
-  const viewport = pdfPage.getViewport({ scale });
+  // Fit the WHOLE page in the stage (booklets are wide spreads), then zoom.
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const fit = Math.min(stage.clientWidth / base.width,
+                       stage.clientHeight / base.height);
+  const viewport = pdfPage.getViewport({ scale: fit * pdfState.zoom * dpr });
   const canvas = $("#pdf-canvas");
   canvas.width = viewport.width;
   canvas.height = viewport.height;
-  canvas.style.width = `${viewport.width / Math.min(window.devicePixelRatio || 1, 2)}px`;
+  canvas.style.width = `${base.width * fit * pdfState.zoom}px`;
+  canvas.style.height = `${base.height * fit * pdfState.zoom}px`;
   await pdfPage.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
   $("#pdf-page").textContent = `Page ${page} / ${doc.numPages}`;
   pdfState.rendering = false;
