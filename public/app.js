@@ -73,7 +73,7 @@ function renderSummary() {
   const setCount = Object.values(state.ownedSets).reduce((a, b) => a + b, 0);
   $("#summary").textContent =
     `${setCount} boîte(s) · ${totalPieces} pièces · ${inv.size} références différentes. ` +
-    `Catalogue : ${catalog.sets.length} constructions DUPLO.`;
+    `Catalogue : ${catalog.sets.length} constructions au catalogue.`;
 }
 
 function renderBuilds() {
@@ -217,13 +217,45 @@ for (const id of ["ignore-color", "only-buildable", "parts-owned-only"])
 $("#modal-close").addEventListener("click", () => { $("#modal").hidden = true; });
 $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("#modal").hidden = true; });
 
-fetch("catalog.json").then((r) => r.json()).then((data) => {
-  catalog = data;
-  for (const set of catalog.sets) {
-    setByNum.set(set.num, set);
-    for (const part of set.parts)
-      if (part.img && !partImg.has(key(part.p, part.c)))
-        partImg.set(key(part.p, part.c), part.img);
+function decode(data) {
+  // Format v2: index-based parts, image URLs stored as suffixes.
+  const partNames = {};
+  for (const [num, name] of data.parts) partNames[num] = name;
+  const sets = data.sets.map((s) => ({
+    ...s,
+    img: `https://cdn.rebrickable.com/media/sets/${s.img}`,
+    parts: s.parts.map(([idx, c, q]) => ({ p: data.parts[idx][0], c, q })),
+  }));
+  partImg = new Map(Object.entries(data.partImgs).map(([k, suffix]) => {
+    const [idx, c] = k.split("|");
+    return [key(data.parts[Number(idx)][0], c),
+            `https://cdn.rebrickable.com/media/parts/${suffix}`];
+  }));
+  return { sets, partNames, colors: data.colors, partImg };
+}
+
+async function loadCatalog(file) {
+  $("#summary").textContent = "Chargement du catalogue…";
+  if (file === "all") {
+    // Full catalog is split in chunks (GitHub file-size limit); merge them.
+    const chunks = await Promise.all([1, 2, 3].map(async (i) =>
+      decode(await (await fetch(`catalog-all-${i}.json`)).json())));
+    catalog = {
+      sets: chunks.flatMap((c) => c.sets),
+      partNames: Object.assign({}, ...chunks.map((c) => c.partNames)),
+      colors: Object.assign({}, ...chunks.map((c) => c.colors)),
+    };
+    partImg = new Map(chunks.flatMap((c) => [...c.partImg]));
+  } else {
+    catalog = decode(await (await fetch(file)).json());
   }
+  setByNum = new Map(catalog.sets.map((s) => [s.num, s]));
   renderAll();
-}).catch(() => { $("#summary").textContent = "Impossible de charger catalog.json — lance le serveur local (voir README)."; });
+}
+
+$("#catalog-select").addEventListener("change", (e) =>
+  loadCatalog(e.target.value).catch(() =>
+    { $("#summary").textContent = "Impossible de charger le catalogue — lance le serveur local (voir README)."; }));
+
+loadCatalog("catalog.json").catch(() =>
+  { $("#summary").textContent = "Impossible de charger catalog.json — lance le serveur local (voir README)."; });

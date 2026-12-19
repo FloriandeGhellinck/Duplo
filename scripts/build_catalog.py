@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Build a compact DUPLO catalog JSON from Rebrickable CSV downloads.
+"""Build compact catalog JSON files from Rebrickable CSV downloads.
 
 Data source: Rebrickable free catalog downloads (https://rebrickable.com/downloads),
-used with attribution. Downloads are refreshed at most once a day by design:
-this script only reads the local copies in ../data/.
+used with attribution. This script only reads the local copies in ../data/
+(refresh them at most once a day, per Rebrickable's terms).
+
+Outputs (format v2, index-based to stay small):
+  public/catalog.json      DUPLO only, loaded by default
+  public/catalog-all.json  every LEGO set, loaded on demand by the app
 """
 import csv
 import gzip
@@ -13,8 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
-OUT = ROOT / "public" / "catalog.json"
-ROOT_THEME_NAME = "Duplo"
+PUBLIC = ROOT / "public"
 
 
 def rows(name):
@@ -22,16 +25,14 @@ def rows(name):
         yield from csv.DictReader(fh)
 
 
-def main():
+def load():
     themes = {int(r["id"]): r for r in rows("themes")}
-    root_ids = [tid for tid, t in themes.items() if t["name"] == ROOT_THEME_NAME and not t["parent_id"]]
-    assert root_ids, "Duplo root theme not found"
-    # All descendant themes of the Duplo root.
     children = defaultdict(list)
     for tid, t in themes.items():
         if t["parent_id"]:
             children[int(t["parent_id"])].append(tid)
-    duplo_themes, stack = set(), list(root_ids)
+    duplo_root = [tid for tid, t in themes.items() if t["name"] == "Duplo" and not t["parent_id"]]
+    duplo_themes, stack = set(), list(duplo_root)
     while stack:
         tid = stack.pop()
         if tid not in duplo_themes:
@@ -40,18 +41,13 @@ def main():
 
     sets = {}
     for r in rows("sets"):
-        if int(r["theme_id"]) in duplo_themes and int(r["num_parts"]) > 0:
+        if int(r["num_parts"]) > 0:
             sets[r["set_num"]] = {
-                "num": r["set_num"],
-                "name": r["name"],
-                "year": int(r["year"]),
+                "num": r["set_num"], "name": r["name"], "year": int(r["year"]),
                 "theme": themes[int(r["theme_id"])]["name"],
-                "numParts": int(r["num_parts"]),
-                "img": r["img_url"],
-                "parts": [],
+                "duplo": int(r["theme_id"]) in duplo_themes,
+                "numParts": int(r["num_parts"]), "img": r["img_url"], "parts": [],
             }
-
-    # Latest inventory version per set.
     inv_for_set = {}
     for r in rows("inventories"):
         if r["set_num"] in sets:
@@ -59,44 +55,64 @@ def main():
             if r["set_num"] not in inv_for_set or version > inv_for_set[r["set_num"]][0]:
                 inv_for_set[r["set_num"]] = (version, int(r["id"]))
     set_for_inv = {inv: s for s, (_, inv) in inv_for_set.items()}
-
     part_names = {r["part_num"]: r["name"] for r in rows("parts")}
-    colors = {
-        int(r["id"]): {"name": r["name"], "rgb": r["rgb"]}
-        for r in rows("colors")
-    }
-
-    used_parts, used_colors = {}, {}
+    colors = {int(r["id"]): {"name": r["name"], "rgb": r["rgb"]} for r in rows("colors")}
     for r in rows("inventory_parts"):
         inv = int(r["inventory_id"])
-        if inv not in set_for_inv or r["is_spare"] == "True":
-            continue
-        part, color, qty = r["part_num"], int(r["color_id"]), int(r["quantity"])
-        sets[set_for_inv[inv]]["parts"].append(
-            {"p": part, "c": color, "q": qty, "img": r["img_url"]}
-        )
-        used_parts[part] = part_names.get(part, part)
-        if color in colors:
-            used_colors[color] = colors[color]
-
-    # Drop sets without a usable inventory.
+        if inv in set_for_inv and r["is_spare"] != "True":
+            sets[set_for_inv[inv]]["parts"].append(
+                (r["part_num"], int(r["color_id"]), int(r["quantity"]), r["img_url"]))
     sets = {k: v for k, v in sets.items() if v["parts"]}
-    for s in sets.values():
-        s["parts"].sort(key=lambda x: (x["p"], x["c"]))
+    return sets, part_names, colors
 
-    catalog = {
-        "source": "Rebrickable (rebrickable.com/downloads)",
-        "sets": sorted(sets.values(), key=lambda s: (-s["year"], s["num"])),
-        "partNames": used_parts,
-        "colors": {str(k): v for k, v in used_colors.items()},
+
+def encode(selected, part_names, colors):
+    """Index-based compact encoding; image URLs stored as suffixes."""
+    part_index, parts, part_imgs, used_colors = {}, [], {}, {}
+    out_sets = []
+    for s in sorted(selected, key=lambda s: (-s["year"], s["num"])):
+        lines = []
+        for part, color, qty, img in sorted(s["parts"]):
+            if part not in part_index:
+                part_index[part] = len(parts)
+                parts.append([part, part_names.get(part, part)])
+            idx = part_index[part]
+            lines.append([idx, color, qty])
+            if img:
+                part_imgs.setdefault(f"{idx}|{color}",
+                                     img.split("/media/parts/", 1)[-1])
+            if color in colors:
+                used_colors[str(color)] = colors[color]
+        out_sets.append({
+            "num": s["num"], "name": s["name"], "year": s["year"],
+            "theme": s["theme"], "duplo": s["duplo"], "numParts": s["numParts"],
+            "img": s["img"].split("/media/sets/", 1)[-1], "parts": lines,
+        })
+    return {
+        "v": 2, "source": "Rebrickable (rebrickable.com/downloads)",
+        "sets": out_sets, "parts": parts, "partImgs": part_imgs,
+        "colors": used_colors,
     }
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"{len(catalog['sets'])} sets, {len(used_parts)} parts, {len(used_colors)} colors")
-    print(f"wrote {OUT} ({OUT.stat().st_size / 1e6:.1f} MB)")
-    for probe in ("10914-1", "10473-1"):
-        s = sets.get(probe)
-        print(probe, "->", s["name"], len(s["parts"]), "inventory lines" if s else "MISSING")
+
+
+def main():
+    sets, part_names, colors = load()
+    PUBLIC.mkdir(parents=True, exist_ok=True)
+    all_sets = sorted(sets.values(), key=lambda s: (-s["year"], s["num"]))
+    third = (len(all_sets) + 2) // 3
+    chunks = [all_sets[i:i + third] for i in range(0, len(all_sets), third)]
+    # catalog-all is split in chunks: single files must stay under the
+    # GitHub connector's 16 MiB snapshot limit.
+    for filename, selected in (
+        [("catalog.json", [s for s in sets.values() if s["duplo"]])] +
+        [(f"catalog-all-{i + 1}.json", chunk) for i, chunk in enumerate(chunks)]
+    ):
+        catalog = encode(selected, part_names, colors)
+        path = PUBLIC / filename
+        raw = json.dumps(catalog, ensure_ascii=False, separators=(",", ":")).encode()
+        path.write_bytes(raw)
+        print(f"{filename}: {len(catalog['sets'])} sets, {len(catalog['parts'])} parts, "
+              f"{len(raw)/1e6:.1f} MB raw, {len(gzip.compress(raw, 6))/1e6:.1f} MB gzipped")
 
 
 if __name__ == "__main__":

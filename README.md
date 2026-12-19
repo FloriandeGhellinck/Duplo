@@ -28,7 +28,7 @@ N'importe quel hébergeur statique fonctionne aussi : déployer le dossier `publ
 
 ## Données
 
-Le catalogue (`public/catalog.json`, ~1 400 sets DUPLO) est généré depuis les
+Le catalogue (`public/catalog.json`, ~1 400 sets DUPLO, plus le catalogue complet ~20 000 sets chargé à la demande) est généré depuis les
 téléchargements CSV gratuits de [Rebrickable](https://rebrickable.com/downloads),
 utilisés avec attribution comme leur licence le permet. Pour le régénérer :
 

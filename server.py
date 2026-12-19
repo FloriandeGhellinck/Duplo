@@ -12,8 +12,8 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(PUBLIC), **kwargs)
 
     def send_head(self):
-        if self.path.endswith("catalog.json") and "gzip" in self.headers.get("Accept-Encoding", ""):
-            data = gzip.compress((PUBLIC / "catalog.json").read_bytes(), compresslevel=6)
+        if self.path.endswith(".json") and "gzip" in self.headers.get("Accept-Encoding", ""):
+            data = gzip.compress((PUBLIC / self.path.lstrip("/")).read_bytes(), compresslevel=6)
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Encoding", "gzip")
