@@ -471,8 +471,31 @@ async function pullCollection() {
 }
 
 async function loadProfile() {
-  const { data } = await supabase.from("profiles")
+  let { data } = await supabase.from("profiles")
     .select("*").eq("user_id", currentUser.id).maybeSingle();
+  if (!data) {
+    // First login after email confirmation: the profile typed at signup
+    // could not be saved then (no session yet), so restore it now from
+    // the auth metadata, falling back to the copy kept on this device.
+    const meta = currentUser.user_metadata || {};
+    let pending = null;
+    try { pending = JSON.parse(localStorage.getItem("briquebox-pending-profile") || "null"); } catch { /* ignore */ }
+    if (pending && pending.email !== currentUser.email) pending = null;
+    const restored = {
+      user_id: currentUser.id,
+      first_name: meta.first_name || pending?.first_name || null,
+      last_name: meta.last_name || pending?.last_name || null,
+      age: meta.age ?? pending?.age ?? null,
+      phone: meta.phone || pending?.phone || null,
+      catalog_pref: meta.catalog_pref || pending?.catalog_pref || "both",
+    };
+    if (restored.first_name || restored.last_name || restored.phone || pending) {
+      const { data: inserted } = await supabase.from("profiles")
+        .upsert(restored).select().maybeSingle();
+      data = inserted || restored;
+      localStorage.removeItem("briquebox-pending-profile");
+    }
+  }
   currentProfile = data || null;
   if (currentProfile) {
     $("#pf-first").value = currentProfile.first_name || "";
@@ -522,26 +545,38 @@ async function initAuth() {
 $("#signup-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const pref = document.querySelector('input[name="su-pref"]:checked').value;
-  authMessage("Création du compte…");
-  const { data, error } = await supabase.auth.signUp({
-    email: $("#su-email").value.trim(),
-    password: $("#su-password").value,
-  });
-  if (error) { authMessage(`Oups : ${error.message}`); return; }
-  if (!data.session) {
-    authMessage("Compte créé ! Confirme ton email via le lien reçu, puis connecte-toi ci-dessous.");
-    return;
-  }
-  currentUser = data.user;
-  const { error: profileError } = await supabase.from("profiles").upsert({
-    user_id: currentUser.id,
+  const profile = {
     first_name: $("#su-first").value.trim(),
     last_name: $("#su-last").value.trim(),
     age: $("#su-age").value ? Number($("#su-age").value) : null,
     phone: $("#su-phone").value.trim() || null,
     catalog_pref: pref,
+  };
+  authMessage("Création du compte…");
+  const { data, error } = await supabase.auth.signUp({
+    email: $("#su-email").value.trim(),
+    password: $("#su-password").value,
+    options: {
+      // Carry the profile through email confirmation: with no session
+      // yet, the profiles table cannot be written at signup time.
+      data: profile,
+      emailRedirectTo: window.location.origin,
+    },
+  });
+  if (error) { authMessage(`Oups : ${error.message}`); return; }
+  if (!data.session) {
+    localStorage.setItem("briquebox-pending-profile",
+      JSON.stringify({ email: $("#su-email").value.trim(), ...profile }));
+    authMessage("Compte créé ! Confirme ton email via le lien reçu, puis connecte-toi ci-dessous. Tes infos et ta préférence sont gardées, tu les retrouveras à la connexion.");
+    return;
+  }
+  currentUser = data.user;
+  const { error: profileError } = await supabase.from("profiles").upsert({
+    user_id: currentUser.id,
+    ...profile,
   });
   if (profileError) { authMessage(`Profil non enregistré : ${profileError.message}`); return; }
+  localStorage.removeItem("briquebox-pending-profile");
   authMessage("");
   await onLogin();
   document.querySelector('[data-view="builds"]').click();
