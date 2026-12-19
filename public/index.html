@@ -19,11 +19,6 @@
   <p id="summary">Chargement du catalogue…</p>
   <div id="auth" class="toolbar">
     <span id="auth-status" class="hint">Collection sur cet appareil seulement.</span>
-    <input id="auth-email" type="email" placeholder="Email" autocomplete="email">
-    <input id="auth-password" type="password" placeholder="Mot de passe" autocomplete="current-password">
-    <button id="auth-signin" class="ghost" type="button">Se connecter</button>
-    <button id="auth-signup" class="ghost" type="button">Créer un compte</button>
-    <button id="auth-signout" class="ghost" type="button" hidden>Se déconnecter</button>
   </div>
 </header>
 
@@ -40,6 +35,7 @@
   <button data-view="builds" class="active">Constructions</button>
   <button data-view="sets">Mes boîtes</button>
   <button data-view="parts">Mes pièces</button>
+  <button data-view="profile">Mon profil</button>
 </nav>
 
 <main>
@@ -77,6 +73,53 @@
     </div>
     <p class="hint">Ajuste avec + / − quand une pièce est perdue ou reçue en vrac. L'inventaire part de tes boîtes, les ajustements s'ajoutent par-dessus.</p>
     <div id="parts" class="parts"></div>
+  </section>
+  <section id="view-profile" class="view">
+    <div id="profile-guest">
+      <h2>Bienvenue sur BriqueBox 🧱</h2>
+      <p class="hint">Crée ton compte pour retrouver ta collection sur tous tes appareils,
+      et choisis ce que tu veux voir : DUPLO, LEGO classique, ou les deux.</p>
+      <form id="signup-form" class="profile-form">
+        <label>Prénom <input id="su-first" required autocomplete="given-name"></label>
+        <label>Nom <input id="su-last" required autocomplete="family-name"></label>
+        <label>Âge <input id="su-age" type="number" min="0" max="120" inputmode="numeric"></label>
+        <label>Téléphone <input id="su-phone" type="tel" autocomplete="tel"></label>
+        <label>Email <input id="su-email" type="email" required autocomplete="email"></label>
+        <label>Mot de passe <input id="su-password" type="password" required minlength="6" autocomplete="new-password"></label>
+        <fieldset>
+          <legend>Je veux voir…</legend>
+          <label class="check"><input type="radio" name="su-pref" value="duplo"> Que du DUPLO</label>
+          <label class="check"><input type="radio" name="su-pref" value="lego"> Que du LEGO classique</label>
+          <label class="check"><input type="radio" name="su-pref" value="both" checked> Les deux</label>
+        </fieldset>
+        <button class="action" type="submit">Créer mon compte</button>
+      </form>
+      <h3>Déjà un compte ?</h3>
+      <form id="signin-form" class="profile-form">
+        <label>Email <input id="si-email" type="email" required autocomplete="email"></label>
+        <label>Mot de passe <input id="si-password" type="password" required autocomplete="current-password"></label>
+        <button class="action" type="submit">Se connecter</button>
+      </form>
+    </div>
+    <div id="profile-user" hidden>
+      <h2 id="profile-hello">Mon profil</h2>
+      <form id="profile-form" class="profile-form">
+        <label>Prénom <input id="pf-first" autocomplete="given-name"></label>
+        <label>Nom <input id="pf-last" autocomplete="family-name"></label>
+        <label>Âge <input id="pf-age" type="number" min="0" max="120" inputmode="numeric"></label>
+        <label>Téléphone <input id="pf-phone" type="tel" autocomplete="tel"></label>
+        <fieldset>
+          <legend>Je veux voir…</legend>
+          <label class="check"><input type="radio" name="pf-pref" value="duplo"> Que du DUPLO</label>
+          <label class="check"><input type="radio" name="pf-pref" value="lego"> Que du LEGO classique</label>
+          <label class="check"><input type="radio" name="pf-pref" value="both"> Les deux</label>
+        </fieldset>
+        <button class="action" type="submit">Enregistrer</button>
+      </form>
+      <p id="profile-status" class="hint" role="status"></p>
+      <button id="auth-signout" class="ghost" type="button">Se déconnecter</button>
+    </div>
+    <p id="auth-message" class="hint" role="status"></p>
   </section>
 </main>
 

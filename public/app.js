@@ -11,6 +11,14 @@ if (!state) {
 function save() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
 
 let catalog = null;
+let catalogKind = null; // "duplo" | "all"
+let catalogPref = localStorage.getItem("briquebox-pref") || "both";
+function visibleSets() {
+  if (!catalog) return [];
+  if (catalogPref === "duplo") return catalog.sets.filter((s) => s.duplo);
+  if (catalogPref === "lego") return catalog.sets.filter((s) => !s.duplo);
+  return catalog.sets;
+}
 let setByNum = new Map();
 let partImg = new Map(); // "part|color" -> image url
 
@@ -73,7 +81,7 @@ function renderSummary() {
   const setCount = Object.values(state.ownedSets).reduce((a, b) => a + b, 0);
   $("#summary").textContent =
     `${setCount} boîte(s) · ${totalPieces} pièces · ${inv.size} références différentes. ` +
-    `Catalogue : ${catalog.sets.length} constructions au catalogue.`;
+    `Catalogue : ${visibleSets().length} constructions.`;
 }
 
 let buildsCache = null;
@@ -81,11 +89,11 @@ function renderBuilds() {
   const q = $("#build-search").value.trim().toLowerCase();
   const ignoreColor = $("#ignore-color").checked;
   const onlyBuildable = $("#only-buildable").checked;
-  const cacheKey = `${catalog.sets.length}|${ignoreColor}|${JSON.stringify(state)}`;
+  const cacheKey = `${catalog.sets.length}|${catalogPref}|${ignoreColor}|${JSON.stringify(state)}`;
   if (!buildsCache || buildsCache.key !== cacheKey) {
     const inv = inventory(ignoreColor);
     buildsCache = { key: cacheKey,
-      rows: catalog.sets.map((set) => ({ set, cov: coverage(set, inv, ignoreColor) })) };
+      rows: visibleSets().map((set) => ({ set, cov: coverage(set, inv, ignoreColor) })) };
   }
   let rows = buildsCache.rows;
   if (q) rows = rows.filter(({ set }) =>
@@ -109,7 +117,7 @@ function renderBuilds() {
 function renderSets() {
   const q = $("#set-search").value.trim().toLowerCase();
   $("#set-results").innerHTML = q
-    ? catalog.sets
+    ? visibleSets()
         .filter((s) => s.name.toLowerCase().includes(q) || baseNum(s.num).startsWith(q))
         .slice(0, 24).map((s) => setCard(s)).join("")
     : "";
@@ -283,15 +291,24 @@ async function loadCatalog(file) {
   } else {
     catalog = decode(await (await fetch(file)).json());
   }
+  catalogKind = file === "all" ? "all" : "duplo";
   setByNum = new Map(catalog.sets.map((s) => [s.num, s]));
   renderAll();
 }
 
+async function applyPref(pref) {
+  catalogPref = pref;
+  localStorage.setItem("briquebox-pref", pref);
+  const need = pref === "duplo" ? "duplo" : "all";
+  if (catalogKind !== need)
+    await loadCatalog(need === "all" ? "all" : "catalog.json");
+  else if (catalog) renderAll();
+}
+
 const CATALOG_KEY = "briquebox-catalog";
 $("#catalog-select").addEventListener("change", (e) => {
-  localStorage.setItem(CATALOG_KEY, e.target.value);
-  loadCatalog(e.target.value).catch(() =>
-    { $("#summary").textContent = "Impossible de charger le catalogue — lance le serveur local (voir README)."; });
+  applyPref(e.target.value === "all" ? "both" : "duplo").catch(() =>
+    { $("#summary").textContent = "Impossible de charger le catalogue."; });
 });
 
 // Backup: the collection only lives in this browser's localStorage, so let
@@ -328,11 +345,8 @@ $("#import-file").addEventListener("change", async (e) => {
 // Restore the last catalog choice: without this, a classic LEGO set added
 // under "Tout LEGO" silently vanished from the inventory on reload, because
 // the app always restarted on the DUPLO-only catalog.
-const savedCatalog = localStorage.getItem(CATALOG_KEY);
-if (savedCatalog === "all" || savedCatalog === "catalog.json")
-  $("#catalog-select").value = savedCatalog;
-loadCatalog($("#catalog-select").value).catch(() =>
-  { $("#summary").textContent = "Impossible de charger le catalogue — lance le serveur local (voir README)."; });
+applyPref(catalogPref).catch(() =>
+  { $("#summary").textContent = "Impossible de charger le catalogue."; });
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
@@ -413,11 +427,13 @@ document.addEventListener("touchend", (e) => {
   touchX = null;
 }, { passive: true });
 
-// --- Compte + synchronisation Supabase ---
+
+// --- Compte, profil et synchronisation Supabase ---
 const SUPABASE_URL = "https://btvdriwhqwhjujjhrkim.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Xw53ar6DZcCoveGNS6hLlA_iy3hoac9";
 let supabase = null;
 let currentUser = null;
+let currentProfile = null;
 let syncTimer = null;
 
 const _saveLocal = save;
@@ -429,6 +445,8 @@ save = function () {
   }
 };
 
+function authMessage(text) { $("#auth-message").textContent = text; }
+
 async function pushCollection() {
   if (!supabase || !currentUser) return;
   const { error } = await supabase.from("user_collections").upsert({
@@ -436,35 +454,54 @@ async function pushCollection() {
   });
   $("#auth-status").textContent = error
     ? `Synchro impossible : ${error.message}`
-    : `Connecté : ${currentUser.email} · collection synchronisée ✓`;
+    : `👋 ${currentProfile?.first_name || currentUser.email} · collection synchronisée ✓`;
 }
 
 async function pullCollection() {
   const { data, error } = await supabase.from("user_collections")
     .select("data").eq("user_id", currentUser.id).maybeSingle();
-  if (error) {
-    $("#auth-status").textContent = `Synchro impossible : ${error.message}`;
-    return;
-  }
+  if (error) { authMessage(`Synchro impossible : ${error.message}`); return; }
   if (data?.data) {
     state = data.data;
     _saveLocal();
     if (catalog) renderAll();
   } else {
-    await pushCollection(); // première connexion : on envoie la collection locale
+    await pushCollection();
   }
+}
+
+async function loadProfile() {
+  const { data } = await supabase.from("profiles")
+    .select("*").eq("user_id", currentUser.id).maybeSingle();
+  currentProfile = data || null;
+  if (currentProfile) {
+    $("#pf-first").value = currentProfile.first_name || "";
+    $("#pf-last").value = currentProfile.last_name || "";
+    $("#pf-age").value = currentProfile.age ?? "";
+    $("#pf-phone").value = currentProfile.phone || "";
+    const radio = document.querySelector(
+      `input[name="pf-pref"][value="${currentProfile.catalog_pref}"]`);
+    if (radio) radio.checked = true;
+    $("#profile-hello").textContent =
+      `👋 Salut ${currentProfile.first_name || ""} !`.trim();
+    await applyPref(currentProfile.catalog_pref || "both");
+  }
+  renderAuth();
 }
 
 function renderAuth() {
   const logged = Boolean(currentUser);
-  $("#auth-email").hidden = logged;
-  $("#auth-password").hidden = logged;
-  $("#auth-signin").hidden = logged;
-  $("#auth-signup").hidden = logged;
-  $("#auth-signout").hidden = !logged;
-  if (logged) $("#auth-status").textContent = `Connecté : ${currentUser.email}`;
-  else $("#auth-status").textContent =
-    "Collection sur cet appareil seulement. Connecte-toi pour la retrouver partout.";
+  $("#profile-guest").hidden = logged;
+  $("#profile-user").hidden = !logged;
+  $("#auth-status").textContent = logged
+    ? `👋 ${currentProfile?.first_name || currentUser.email} · collection synchronisée ✓`
+    : "Collection sur cet appareil seulement. Crée ton compte dans Mon profil pour la retrouver partout.";
+}
+
+async function onLogin() {
+  await loadProfile();
+  await pullCollection();
+  renderAuth();
 }
 
 async function initAuth() {
@@ -473,36 +510,71 @@ async function initAuth() {
   supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
   const { data } = await supabase.auth.getSession();
   currentUser = data.session?.user || null;
-  renderAuth();
-  if (currentUser) pullCollection();
-  supabase.auth.onAuthStateChange((_event, session) => {
+  if (currentUser) await onLogin(); else renderAuth();
+  supabase.auth.onAuthStateChange(async (_event, session) => {
     const was = currentUser?.id;
     currentUser = session?.user || null;
-    renderAuth();
-    if (currentUser && currentUser.id !== was) pullCollection();
+    if (currentUser && currentUser.id !== was) await onLogin();
+    else if (!currentUser) { currentProfile = null; renderAuth(); }
   });
 }
 
-async function authAction(kind) {
-  const email = $("#auth-email").value.trim();
-  const password = $("#auth-password").value;
-  if (!email || !password) {
-    $("#auth-status").textContent = "Entre ton email et un mot de passe.";
+$("#signup-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pref = document.querySelector('input[name="su-pref"]:checked').value;
+  authMessage("Création du compte…");
+  const { data, error } = await supabase.auth.signUp({
+    email: $("#su-email").value.trim(),
+    password: $("#su-password").value,
+  });
+  if (error) { authMessage(`Oups : ${error.message}`); return; }
+  if (!data.session) {
+    authMessage("Compte créé ! Confirme ton email via le lien reçu, puis connecte-toi ci-dessous.");
     return;
   }
-  $("#auth-status").textContent = "Un instant…";
-  const { error } = kind === "signup"
-    ? await supabase.auth.signUp({ email, password })
-    : await supabase.auth.signInWithPassword({ email, password });
-  if (error) $("#auth-status").textContent = `Oups : ${error.message}`;
-  else if (kind === "signup")
-    $("#auth-status").textContent =
-      "Compte créé ! Si on te demande de confirmer ton email, clique le lien reçu, puis connecte-toi.";
-}
-
-$("#auth-signin").addEventListener("click", () => authAction("signin"));
-$("#auth-signup").addEventListener("click", () => authAction("signup"));
-$("#auth-signout").addEventListener("click", () => supabase.auth.signOut());
-initAuth().catch(() => {
-  $("#auth-status").textContent = "Connexion au compte impossible pour le moment.";
+  currentUser = data.user;
+  const { error: profileError } = await supabase.from("profiles").upsert({
+    user_id: currentUser.id,
+    first_name: $("#su-first").value.trim(),
+    last_name: $("#su-last").value.trim(),
+    age: $("#su-age").value ? Number($("#su-age").value) : null,
+    phone: $("#su-phone").value.trim() || null,
+    catalog_pref: pref,
+  });
+  if (profileError) { authMessage(`Profil non enregistré : ${profileError.message}`); return; }
+  authMessage("");
+  await onLogin();
+  document.querySelector('[data-view="builds"]').click();
 });
+
+$("#signin-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  authMessage("Connexion…");
+  const { error } = await supabase.auth.signInWithPassword({
+    email: $("#si-email").value.trim(),
+    password: $("#si-password").value,
+  });
+  if (error) { authMessage(`Oups : ${error.message}`); return; }
+  authMessage("");
+  document.querySelector('[data-view="builds"]').click();
+});
+
+$("#profile-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pref = document.querySelector('input[name="pf-pref"]:checked').value;
+  const { error } = await supabase.from("profiles").upsert({
+    user_id: currentUser.id,
+    first_name: $("#pf-first").value.trim(),
+    last_name: $("#pf-last").value.trim(),
+    age: $("#pf-age").value ? Number($("#pf-age").value) : null,
+    phone: $("#pf-phone").value.trim() || null,
+    catalog_pref: pref,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) { $("#profile-status").textContent = `Oups : ${error.message}`; return; }
+  $("#profile-status").textContent = "Profil enregistré ✅";
+  await loadProfile();
+});
+
+$("#auth-signout").addEventListener("click", () => supabase.auth.signOut());
+initAuth().catch(() => authMessage("Connexion au compte impossible pour le moment."));
