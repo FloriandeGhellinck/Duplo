@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BriqueBox">
 </head>
-<body>
+<body class="guest">
 <header>
   <h1>🧱 BriqueBox</h1>
   <p id="summary">Chargement du catalogue…</p>
@@ -22,7 +22,7 @@
   </div>
 </header>
 
-<div class="toolbar" style="max-width:1100px;margin:auto;padding:0 16px">
+<div id="catalog-bar" class="toolbar" style="max-width:1100px;margin:auto;padding:0 16px">
   <label class="check">Catalogue :
     <select id="catalog-select">
       <option value="catalog.json">DUPLO seulement</option>

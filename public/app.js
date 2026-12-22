@@ -298,6 +298,7 @@ async function loadCatalog(file) {
 
 async function applyPref(pref) {
   catalogPref = pref;
+  $("#catalog-select").value = pref === "duplo" ? "catalog.json" : "all";
   localStorage.setItem("briquebox-pref", pref);
   const need = pref === "duplo" ? "duplo" : "all";
   if (catalogKind !== need)
@@ -514,6 +515,7 @@ async function loadProfile() {
 
 function renderAuth() {
   const logged = Boolean(currentUser);
+  document.body.classList.toggle("guest", !logged);
   $("#profile-guest").hidden = logged;
   $("#profile-user").hidden = !logged;
   $("#auth-status").textContent = logged

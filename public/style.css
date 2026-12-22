@@ -157,3 +157,8 @@ nav button:nth-child(4) { background:var(--orange); }
 }
 .profile-form legend { font-family:"Baloo 2",sans-serif; font-weight:700; padding:0 8px; }
 .profile-form .action { padding:13px; font-size:1.1rem; }
+
+/* Porte d'entrée : sans compte, on ne voit que l'inscription/connexion */
+body.guest nav, body.guest #catalog-bar, body.guest #summary { display:none; }
+body.guest .view { display:none; }
+body.guest #view-profile { display:block; }
