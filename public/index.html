@@ -75,31 +75,42 @@
     <div id="parts" class="parts"></div>
   </section>
   <section id="view-profile" class="view">
-    <div id="profile-guest">
+    <div id="profile-guest" class="auth-card">
       <h2>Bienvenue sur BriqueBox 🧱</h2>
-      <p class="hint">Crée ton compte pour retrouver ta collection sur tous tes appareils,
-      et choisis ce que tu veux voir : DUPLO, LEGO classique, ou les deux.</p>
-      <form id="signup-form" class="profile-form">
-        <label>Prénom <input id="su-first" required autocomplete="given-name"></label>
-        <label>Nom <input id="su-last" required autocomplete="family-name"></label>
-        <label>Âge <input id="su-age" type="number" min="0" max="120" inputmode="numeric"></label>
-        <label>Téléphone <input id="su-phone" type="tel" autocomplete="tel"></label>
-        <label>Email <input id="su-email" type="email" required autocomplete="email"></label>
-        <label>Mot de passe <input id="su-password" type="password" required minlength="6" autocomplete="new-password"></label>
-        <fieldset>
-          <legend>Je veux voir…</legend>
-          <label class="check"><input type="radio" name="su-pref" value="duplo"> Que du DUPLO</label>
-          <label class="check"><input type="radio" name="su-pref" value="lego"> Que du LEGO classique</label>
-          <label class="check"><input type="radio" name="su-pref" value="both" checked> Les deux</label>
-        </fieldset>
-        <button class="action" type="submit">Créer mon compte</button>
-      </form>
-      <h3>Déjà un compte ?</h3>
-      <form id="signin-form" class="profile-form">
-        <label>Email <input id="si-email" type="email" required autocomplete="email"></label>
-        <label>Mot de passe <input id="si-password" type="password" required autocomplete="current-password"></label>
-        <button class="action" type="submit">Se connecter</button>
-      </form>
+      <p class="hint">Connecte-toi pour retrouver ta collection, tes boîtes et tes constructions sur tous tes appareils.</p>
+      <div id="auth-login">
+        <form id="signin-form" class="profile-form">
+          <label>Email <input id="si-email" type="email" required autocomplete="email" placeholder="toi@exemple.be"></label>
+          <label>Mot de passe <input id="si-password" type="password" required autocomplete="current-password" placeholder="••••••••"></label>
+          <button class="action big" type="submit">Se connecter</button>
+        </form>
+        <div class="auth-sep"><span>pas encore de compte ?</span></div>
+        <button class="action secondary big" id="show-signup" type="button">Créer un compte</button>
+      </div>
+      <div id="auth-signup" hidden>
+        <form id="signup-form" class="profile-form">
+          <div class="two-cols">
+            <label>Prénom <input id="su-first" required autocomplete="given-name"></label>
+            <label>Nom <input id="su-last" required autocomplete="family-name"></label>
+          </div>
+          <div class="two-cols">
+            <label>Âge <input id="su-age" type="number" min="0" max="120" inputmode="numeric"></label>
+            <label>Téléphone <input id="su-phone" type="tel" autocomplete="tel"></label>
+          </div>
+          <label>Email <input id="su-email" type="email" required autocomplete="email" placeholder="toi@exemple.be"></label>
+          <label>Mot de passe <input id="su-password" type="password" required minlength="6" autocomplete="new-password" placeholder="6 caractères minimum"></label>
+          <fieldset>
+            <legend>Je veux voir…</legend>
+            <label class="check"><input type="radio" name="su-pref" value="duplo"> Que du DUPLO</label>
+            <label class="check"><input type="radio" name="su-pref" value="lego"> Que du LEGO classique</label>
+            <label class="check"><input type="radio" name="su-pref" value="both" checked> Les deux</label>
+          </fieldset>
+          <button class="action big" type="submit">Créer mon compte</button>
+        </form>
+        <div class="auth-sep"><span>déjà un compte ?</span></div>
+        <button class="action secondary big" id="show-login" type="button">Se connecter</button>
+      </div>
+      <p id="auth-message" class="hint" role="status"></p>
     </div>
     <div id="profile-user" hidden>
       <h2 id="profile-hello">Mon profil</h2>

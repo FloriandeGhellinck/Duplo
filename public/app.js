@@ -544,6 +544,12 @@ async function initAuth() {
   });
 }
 
+$("#show-signup").addEventListener("click", () => {
+  $("#auth-login").hidden = true; $("#auth-signup").hidden = false; $("#su-first").focus();
+});
+$("#show-login").addEventListener("click", () => {
+  $("#auth-signup").hidden = true; $("#auth-login").hidden = false; $("#si-email").focus();
+});
 $("#signup-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const pref = document.querySelector('input[name="su-pref"]:checked').value;
