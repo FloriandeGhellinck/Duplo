@@ -133,6 +133,16 @@ function renderSets() {
     </div>`)).join("") || `<p class="hint">Aucune boîte pour l'instant. Cherche un numéro ci-dessus.</p>`;
 }
 
+function baseQty(p, c) {
+  let n = 0;
+  for (const [num, count] of Object.entries(state.ownedSets)) {
+    const set = setByNum.get(num);
+    if (!set) continue;
+    for (const part of set.parts) if (part.p === p && part.c === c) n += part.q * count;
+  }
+  return n;
+}
+
 function renderParts() {
   const q = $("#part-search").value.trim().toLowerCase();
   const ownedOnly = $("#parts-owned-only").checked;
@@ -156,11 +166,17 @@ function renderParts() {
   entries.sort((a, b) => b.qty - a.qty || a.p.localeCompare(b.p));
   $("#parts").innerHTML = entries.slice(0, 100).map(({ p, c, qty }) => {
     const color = catalog.colors[String(c)] || { name: "?", rgb: "cccccc" };
+    const base = baseQty(p, c);
+    const delta = state.adjustments[key(p, c)] || 0;
+    const detail = delta
+      ? `${base} via tes boîtes ${delta > 0 ? "+" : "−"} ${Math.abs(delta)} ${delta > 0 ? "en vrac" : "perdue(s)"} · <a href="#" data-part-reset="${p}|${c}">réinitialiser</a>`
+      : `${base} via tes boîtes`;
     return `<div class="part">
       <img src="${esc(partImg.get(key(p, c)) || "")}" alt="" loading="lazy" data-open-part="${p}|${c}" style="cursor:pointer">
       <div class="info" data-open-part="${p}|${c}" style="cursor:pointer">
         <div class="name">${esc(catalog.partNames[p] || p)}</div>
         <div class="meta"><span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)} · réf. ${esc(p)}</div>
+        <div class="meta">${detail}</div>
       </div>
       <div class="qty">
         <button data-part-qty="${p}|${c}|-1">−</button>
@@ -181,7 +197,7 @@ function openPart(p, c) {
   $("#modal-body").innerHTML = `
     <img class="hero" src="${esc(partImg.get(key(p, c)) || "")}" alt="" style="max-height:220px;object-fit:contain">
     <h2>${esc(catalog.partNames[p] || p)}</h2>
-    <p class="meta">Réf. ${esc(p)} · <span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)} · tu en as ${qty}</p>
+    <p class="meta">Réf. ${esc(p)} · <span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)} · tu en as ${qty} (${baseQty(p, c)} via tes boîtes${(state.adjustments[key(p, c)] || 0) ? `, ajustement ${state.adjustments[key(p, c)] > 0 ? "+" : ""}${state.adjustments[key(p, c)]}` : ""})</p>
     <h3>Commander cette pièce</h3>
     <p><a href="https://www.bricklink.com/v2/search.page?q=${q}" target="_blank" rel="noopener">BrickLink</a> ·
     <a href="https://www.lego.com/fr-be/pick-and-build/pick-a-brick?query=${q}" target="_blank" rel="noopener">LEGO Pick a Brick</a></p>
@@ -251,6 +267,8 @@ document.addEventListener("click", (e) => {
   const partEl = e.target.closest("[data-open-part]");
   if (partEl) { const [p, c] = partEl.dataset.openPart.split("|");
     location.hash = `piece/${encodeURIComponent(p)}/${c}`; return; }
+  const resetEl = e.target.closest("[data-part-reset]");
+  if (resetEl) { e.preventDefault(); delete state.adjustments[resetEl.dataset.partReset]; save(); renderAll(); return; }
   const t = e.target.closest("[data-open],[data-add-set],[data-remove-set],[data-set-qty],[data-part-qty]");
   if (!t) return;
   if (t.dataset.open) openSet(t.dataset.open);
