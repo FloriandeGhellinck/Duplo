@@ -809,23 +809,43 @@ for (const id of ["#su-lang", "#pf-lang"])
   $(id).addEventListener("change", (e) => { applyLang(e.target.value); renderAll(); renderAuth(); });
 
 async function renderBookletCovers(set, count) {
+  // Covers are cached on the device: first visit renders them from the
+  // PDFs, later visits show them instantly from local storage.
+  const cacheKey = `briquebox-covers-${set}`;
+  let cached = {};
+  try { cached = JSON.parse(localStorage.getItem(cacheKey) || "{}"); } catch { /* ignore */ }
+  const missing = [];
+  for (let i = 0; i < count; i++) {
+    const canvas = document.querySelector(`[data-cover="${i}"]`);
+    if (!canvas) return;
+    if (cached[i]) {
+      const img = new Image();
+      img.onload = () => {
+        canvas.width = img.width; canvas.height = img.height;
+        canvas.getContext("2d").drawImage(img, 0, 0);
+      };
+      img.src = cached[i];
+    } else missing.push(i);
+  }
+  if (!missing.length) return;
   if (!pdfjsLib) {
     pdfjsLib = await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.mjs");
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.worker.min.mjs";
   }
-  for (let i = 0; i < count; i++) {
+  await Promise.all(missing.map(async (i) => {
     try {
       const doc = await pdfjsLib.getDocument({
-        url: `/api/pdf?set=${set}&i=${i}`, rangeChunkSize: 262144 }).promise;
+        url: `/api/pdf?set=${set}&i=${i}`, rangeChunkSize: 131072 }).promise;
       const page = await doc.getPage(1);
       const base = page.getViewport({ scale: 1 });
-      const scale = 220 / base.width;
-      const viewport = page.getViewport({ scale });
+      const viewport = page.getViewport({ scale: 180 / base.width });
       const canvas = document.querySelector(`[data-cover="${i}"]`);
       if (!canvas) return;
       canvas.width = viewport.width; canvas.height = viewport.height;
       await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+      cached[i] = canvas.toDataURL("image/jpeg", 0.72);
+      try { localStorage.setItem(cacheKey, JSON.stringify(cached)); } catch { /* quota */ }
     } catch { /* cover stays blank, label still clickable */ }
-  }
+  }));
 }
