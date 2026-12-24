@@ -190,3 +190,21 @@ body.guest #auth-status { display:none; }
 .auth-card input, #profile-user input { width:100%; }
 .auth-card label.check, #profile-user label.check { display:flex; align-items:center; gap:10px; }
 .auth-card label.check input, #profile-user label.check input { width:auto; margin:0; }
+
+.link-button { background:none; border:none; color:#1565c0; font:inherit; font-size:.95rem; text-decoration:underline; cursor:pointer; padding:4px; align-self:center; }
+
+/* En-tête allégé : logo, profil à part, 3 onglets en ligne */
+.topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.logo { font-size:2.1rem; letter-spacing:-.5px; line-height:1; }
+.logo-brique { color:var(--red); }
+.logo-box { color:var(--blue); }
+.logo::after { content:""; display:block; height:9px; margin-top:3px; width:118px;
+  background:radial-gradient(circle at 7px 50%, var(--yellow) 6px, transparent 7px) 0 0/24px 9px repeat-x; }
+header h1::after { content:""; }
+#profile-button { border:3px solid var(--line); background:#fff; border-radius:999px;
+  padding:8px 16px; font-family:"Baloo 2","Nunito",sans-serif; font-weight:700;
+  font-size:.95rem; cursor:pointer; color:var(--ink); box-shadow:0 3px 0 #00000014; }
+body.guest #profile-button, body.guest #auth { display:none; }
+nav { flex-wrap:nowrap; }
+nav button { flex:1; padding:10px 6px 8px; font-size:.98rem; white-space:nowrap; }
+#auth { margin:2px 0 10px; }

@@ -15,8 +15,11 @@
 </head>
 <body class="guest">
 <header>
-  <h1>🧱 BriqueBox</h1>
-  <p id="summary">Chargement du catalogue…</p>
+  <div class="topbar">
+    <h1 class="logo"><span class="logo-brique">Brique</span><span class="logo-box">Box</span></h1>
+    <button id="profile-button" data-view="profile" type="button">👤 Profil</button>
+  </div>
+  <p id="summary" hidden>Chargement du catalogue…</p>
   <div id="auth" class="toolbar">
     <span id="auth-status" class="hint">Collection sur cet appareil seulement.</span>
   </div>
@@ -26,7 +29,6 @@
   <button data-view="builds" class="active">Constructions</button>
   <button data-view="sets">Mes boîtes</button>
   <button data-view="parts">Mes pièces</button>
-  <button data-view="profile">Mon profil</button>
 </nav>
 
 <main>
