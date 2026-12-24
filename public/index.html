@@ -35,6 +35,17 @@
       <input id="build-search" type="search" placeholder="Chercher une construction (nom ou numéro)…">
       <label class="check"><input type="checkbox" id="ignore-color"> Ignorer les couleurs</label>
       <label class="check"><input type="checkbox" id="only-buildable"> 100 % constructibles seulement</label>
+      <label class="check">Année :
+        <select id="year-filter">
+          <option value="2019" selected>depuis 2019</option>
+          <option value="2023">depuis 2023</option>
+          <option value="2020">depuis 2020</option>
+          <option value="2015">depuis 2015</option>
+          <option value="2010">depuis 2010</option>
+          <option value="2000">depuis 2000</option>
+          <option value="0">toutes les années</option>
+        </select>
+      </label>
     </div>
     <p class="hint">Classées par ce que tu peux déjà construire avec tes pièces, même pour les boîtes que tu n'as jamais achetées.</p>
     <div id="builds" class="grid"></div>

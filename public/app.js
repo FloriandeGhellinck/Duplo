@@ -96,6 +96,8 @@ function renderBuilds() {
       rows: visibleSets().map((set) => ({ set, cov: coverage(set, inv, ignoreColor) })) };
   }
   let rows = buildsCache.rows;
+  const minYear = Number($("#year-filter").value || 2019);
+  if (minYear) rows = rows.filter(({ set }) => set.year >= minYear || state.ownedSets[set.num]);
   if (q) rows = rows.filter(({ set }) =>
     set.name.toLowerCase().includes(q) || baseNum(set.num).startsWith(q));
   if (onlyBuildable) rows = rows.filter(({ cov }) => cov.pct === 1);
@@ -254,6 +256,10 @@ for (const id of ["build-search", "set-search", "part-search"])
     clearTimeout(searchTimer);
     searchTimer = setTimeout(renderAll, 200);
   });
+$("#year-filter").value = localStorage.getItem("briquebox-year") || "2019";
+$("#year-filter").addEventListener("change", (e) => {
+  localStorage.setItem("briquebox-year", e.target.value); renderBuilds();
+});
 for (const id of ["ignore-color", "only-buildable", "parts-owned-only"])
   $(`#${id}`).addEventListener("change", renderAll);
 $("#modal-close").addEventListener("click", () => { $("#modal").hidden = true; });
