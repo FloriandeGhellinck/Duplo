@@ -181,9 +181,12 @@ function openSet(num) {
     ? `<h3>Il te manque ${cov.needed - cov.have} pièce(s)</h3><ul class="missing">` +
       cov.missing.map((m) => {
         const color = catalog.colors[String(m.c)] || { name: "?", rgb: "cccccc" };
+        const q = encodeURIComponent(m.p);
         return `<li>${m.missing}× ${esc(catalog.partNames[m.p] || m.p)} ` +
-          `(<span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)}, réf. ${esc(m.p)})</li>`;
-      }).join("") + "</ul>"
+          `(<span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)}, réf. ${esc(m.p)}) ` +
+          `<a href="https://www.bricklink.com/v2/search.page?q=${q}" target="_blank" rel="noopener">BrickLink</a> · ` +
+          `<a href="https://www.lego.com/fr-be/pick-and-build/pick-a-brick?query=${q}" target="_blank" rel="noopener">LEGO Pick a Brick</a></li>`;
+      }).join("") + "</ul><p class=\"hint\">Commande les pièces manquantes via BrickLink (neuf et occasion, souvent moins cher) ou LEGO Pick a Brick (neuf officiel). Vérifie la couleur sur la page du vendeur, la référence seule ne la garantit pas.</p>"
     : `<p><strong>Tu as toutes les pièces. À toi de construire !</strong></p>`;
   $("#modal-body").innerHTML = `
     <img class="hero" src="${esc(set.img)}" alt="">
