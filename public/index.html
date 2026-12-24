@@ -104,6 +104,13 @@
           </div>
           <label>Email <input id="su-email" type="email" required autocomplete="email" placeholder="toi@exemple.be"></label>
           <label>Mot de passe <input id="su-password" type="password" required minlength="6" autocomplete="new-password" placeholder="6 caractères minimum"></label>
+          <label>Langue / Taal / Language
+            <select id="su-lang">
+              <option value="fr">Français</option>
+              <option value="nl">Nederlands</option>
+              <option value="en">English</option>
+            </select>
+          </label>
           <fieldset>
             <legend>Je veux voir…</legend>
             <label class="check"><input type="radio" name="su-pref" value="duplo"> Que du DUPLO</label>
@@ -130,7 +137,14 @@
         <label>Nom <input id="pf-last" autocomplete="family-name"></label>
         <label>Âge <input id="pf-age" type="number" min="0" max="120" inputmode="numeric"></label>
         <label>Téléphone <input id="pf-phone" type="tel" autocomplete="tel"></label>
-        <fieldset>
+        <label>Langue / Taal / Language
+            <select id="pf-lang">
+              <option value="fr">Français</option>
+              <option value="nl">Nederlands</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          <fieldset>
           <legend>Je veux voir…</legend>
           <label class="check"><input type="radio" name="pf-pref" value="duplo"> Que du DUPLO</label>
           <label class="check"><input type="radio" name="pf-pref" value="lego"> Que du LEGO classique</label>
@@ -161,6 +175,7 @@
   Notices PDF : site officiel LEGO. Projet personnel, sans affiliation avec le groupe LEGO.
 </footer>
 
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

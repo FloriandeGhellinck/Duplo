@@ -64,14 +64,14 @@ function setCard(set, extra = "") {
   return `<article class="card ${owned ? "owned-card" : "not-owned-card"}">
     <img src="${esc(set.img)}" alt="" loading="lazy">
     <h3>${esc(set.name)}</h3>
-    <div class="meta">${baseNum(set.num)} · ${set.year} · ${esc(set.theme)} · ${set.numParts} pièces</div>
-    ${owned ? `<span class="badge owned">Dans ma collection ×${owned}</span>` : ""}
+    <div class="meta">${baseNum(set.num)} · ${set.year} · ${esc(set.theme)} · ${set.numParts} ${t("pieces")}</div>
+    ${owned ? `<span class="badge owned">${t("inCollection")} ×${owned}</span>` : ""}
     ${extra}
     <div class="row">
-      <button class="action" data-open="${set.num}">Voir &amp; PDF</button>
+      <button class="action" data-open="${set.num}">${t("seePdf")}</button>
       ${owned
-        ? `<button class="ghost" data-remove-set="${set.num}">Retirer</button>`
-        : `<button class="ghost" data-add-set="${set.num}">+ Ajouter</button>`}
+        ? `<button class="ghost" data-remove-set="${set.num}">${t("remove")}</button>`
+        : `<button class="ghost" data-add-set="${set.num}">${t("add")}</button>`}
     </div>
   </article>`;
 }
@@ -110,11 +110,11 @@ function renderBuilds() {
     const pct = Math.round(cov.pct * 100);
     const missingCount = cov.needed - cov.have;
     const badge = cov.pct === 1
-      ? `<span class="badge ok">✓ Constructible à 100 %</span>`
-      : `<span class="badge">${pct} % · il manque ${missingCount} pièce(s)</span>`;
+      ? `<span class="badge ok">${t("buildable")}</span>`
+      : `<span class="badge">${t("missingBadge", pct, missingCount)}</span>`;
     const bar = `<div class="bar ${cov.pct === 1 ? "full" : ""}"><div style="width:${pct}%"></div></div>`;
     return setCard(set, badge + bar);
-  }).join("") || `<p class="hint">Rien trouvé. Ajoute des boîtes ou des pièces, puis reviens ici.</p>`;
+  }).join("") || `<p class="hint">${t("nothingFound")}</p>`;
 }
 
 function renderSets() {
@@ -131,7 +131,7 @@ function renderSets() {
       <button data-set-qty="${set.num}|-1">−</button>
       <strong>${state.ownedSets[set.num]}</strong>
       <button data-set-qty="${set.num}|1">+</button>
-    </div>`)).join("") || `<p class="hint">Aucune boîte pour l'instant. Cherche un numéro ci-dessus.</p>`;
+    </div>`)).join("") || `<p class="hint">${t("noBox")}</p>`;
 }
 
 function baseQty(p, c) {
@@ -170,13 +170,13 @@ function renderParts() {
     const base = baseQty(p, c);
     const delta = state.adjustments[key(p, c)] || 0;
     const detail = delta
-      ? `${base} via tes boîtes ${delta > 0 ? "+" : "−"} ${Math.abs(delta)} ${delta > 0 ? "en vrac" : "perdue(s)"} · <a href="#" data-part-reset="${p}|${c}">réinitialiser</a>`
-      : `${base} via tes boîtes`;
+      ? `${t("viaBoxes", base)} ${delta > 0 ? "+" : "−"} ${Math.abs(delta)} ${delta > 0 ? t("loose") : t("lost")} · <a href="#" data-part-reset="${p}|${c}">${t("reset")}</a>`
+      : t("viaBoxes", base);
     return `<div class="part">
       <img src="${esc(partImg.get(key(p, c)) || "")}" alt="" loading="lazy" data-open-part="${p}|${c}" style="cursor:pointer">
       <div class="info" data-open-part="${p}|${c}" style="cursor:pointer">
         <div class="name">${esc(catalog.partNames[p] || p)}</div>
-        <div class="meta"><span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)} · réf. ${esc(p)}</div>
+        <div class="meta"><span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)} · ${t("ref")} ${esc(p)}</div>
         <div class="meta">${detail}</div>
       </div>
       <div class="qty">
@@ -185,7 +185,7 @@ function renderParts() {
         <button data-part-qty="${p}|${c}|1">+</button>
       </div>
     </div>`;
-  }).join("") || `<p class="hint">Aucune pièce trouvée.</p>`;
+  }).join("") || `<p class="hint">${t("noPiece")}</p>`;
 }
 
 function showDetail() {
@@ -207,12 +207,12 @@ function openPart(p, c) {
     <img class="hero" src="${esc(partImg.get(key(p, c)) || "")}" alt="" style="max-height:220px;object-fit:contain">
     <h2>${esc(catalog.partNames[p] || p)}</h2>
     <p class="meta">Réf. ${esc(p)} · <span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)} · tu en as ${qty} (${baseQty(p, c)} via tes boîtes${(state.adjustments[key(p, c)] || 0) ? `, ajustement ${state.adjustments[key(p, c)] > 0 ? "+" : ""}${state.adjustments[key(p, c)]}` : ""})</p>
-    <h3>Commander cette pièce</h3>
+    <h3>${t("orderPiece")}</h3>
     <p><a href="https://www.bricklink.com/v2/search.page?q=${q}" target="_blank" rel="noopener">BrickLink</a> ·
     <a href="https://www.lego.com/fr-be/pick-and-build/pick-a-brick?query=${q}" target="_blank" rel="noopener">LEGO Pick a Brick</a></p>
-    <p class="hint">Vérifie la couleur (${esc(color.name)}) sur la page du vendeur, la référence seule ne la garantit pas.</p>
-    <h3>Boîtes qui contiennent cette pièce (${containing.length})</h3>
-    <div class="grid">${containing.slice(0, 60).map((set) => setCard(set)).join("") || "<p class=\"hint\">Aucune dans le catalogue affiché.</p>"}</div>`;
+    <p class="hint">${t("checkColor", esc(color.name))}</p>
+    <h3>${t("containing", containing.length)}</h3>
+    <div class="grid">${containing.slice(0, 60).map((set) => setCard(set)).join("") || `<p class="hint">${t("noneCatalog")}</p>`}</div>`;
   showDetail();
 }
 
@@ -224,7 +224,7 @@ function openSet(num) {
   const pct = Math.round(cov.pct * 100);
   const pdfPage = `https://www.lego.com/fr-be/service/building-instructions/${baseNum(set.num)}`;
   const missingHtml = cov.missing.length
-    ? `<h3>Il te manque ${cov.needed - cov.have} pièce(s)</h3><div class="parts-list">` +
+    ? `<h3>${t("missingTitle", cov.needed - cov.have)}</h3><div class="parts-list">` +
       cov.missing.map((m) => {
         const color = catalog.colors[String(m.c)] || { name: "?", rgb: "cccccc" };
         const q = encodeURIComponent(m.p);
@@ -232,37 +232,37 @@ function openSet(num) {
           <img src="${esc(partImg.get(key(m.p, m.c)) || "")}" alt="" loading="lazy" data-open-part="${m.p}|${m.c}" style="cursor:pointer">
           <div class="info" data-open-part="${m.p}|${m.c}" style="cursor:pointer">
             <div class="name">${esc(catalog.partNames[m.p] || m.p)}</div>
-            <div class="meta"><span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)} · réf. ${esc(m.p)}</div>
+            <div class="meta"><span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)} · ${t("ref")} ${esc(m.p)}</div>
             <div class="meta"><a href="https://www.bricklink.com/v2/search.page?q=${q}" target="_blank" rel="noopener" onclick="event.stopPropagation()">BrickLink</a> ·
             <a href="https://www.lego.com/fr-be/pick-and-build/pick-a-brick?query=${q}" target="_blank" rel="noopener" onclick="event.stopPropagation()">LEGO Pick a Brick</a></div>
           </div>
           <div class="qty"><strong>×${m.missing}</strong></div>
         </div>`;
-      }).join("") + "</div><p class=\"hint\">Clique sur une pièce pour sa page. Vérifie la couleur sur la page du vendeur, la référence seule ne la garantit pas.</p>"
-    : `<p><strong>Tu as toutes les pièces. À toi de construire !</strong></p>`;
+      }).join("") + `</div><p class="hint">${t("clickPiece")}</p>`
+    : `<p><strong>${t("allPieces")}</strong></p>`;
   $("#detail-body").innerHTML = `
     <img class="hero" src="${esc(set.img)}" alt="">
     <h2>${esc(set.name)}</h2>
-    <p class="meta">${baseNum(set.num)} · ${set.year} · ${esc(set.theme)} · ${set.numParts} pièces · constructible à ${pct} % avec ton inventaire actuel</p>
+    <p class="meta">${baseNum(set.num)} · ${set.year} · ${esc(set.theme)} · ${set.numParts} ${t("pieces")} · ${t("buildablePct", pct)}</p>
     ${missingHtml}
-    <h3>Notice de montage (PDF officiel LEGO)</h3>
+    <h3>${t("manual")}</h3>
     <div id="booklets" class="toolbar"></div>
     <div id="pdf-viewer">
       <div class="pdf-controls">
         <button id="pdf-prev" aria-label="Page précédente">◀</button>
-        <span id="pdf-page">Chargement…</span>
+        <span id="pdf-page">${t("loading")}</span>
         <button id="pdf-next" aria-label="Page suivante">▶</button>
         <button id="pdf-zoom" aria-label="Zoom">🔍</button>
       </div>
       <div id="pdf-stage"><canvas id="pdf-canvas"></canvas></div>
     </div>
-    <p class="hint">Notice servie directement ici. <a href="${pdfPage}" target="_blank" rel="noopener">Version sur LEGO.com</a> si besoin.</p>`;
+    <p class="hint">${t("manualHint")} <a href="${pdfPage}" target="_blank" rel="noopener">${t("manualVersion")}</a> ${t("ifNeeded")}</p>`;
   showDetail();
   // Sets with several booklets get one button per booklet.
   fetch(`/api/pdf?set=${baseNum(set.num)}&list=1`).then((r) => r.json()).then(({ booklets }) => {
     if (booklets > 1)
       $("#booklets").innerHTML = Array.from({ length: booklets }, (_, i) =>
-        `<button data-booklet="${i}">Livret ${i + 1}/${booklets}</button>`).join("");
+        `<button data-booklet="${i}">${t("booklet", i + 1, booklets)}</button>`).join("");
   }).catch(() => {});
   loadPdf(baseNum(set.num), 0);
 }
@@ -584,7 +584,7 @@ async function pushCollection() {
   });
   $("#auth-status").textContent = error
     ? `Synchro impossible : ${error.message}`
-    : `👋 ${currentProfile?.first_name || currentUser.email} · collection synchronisée ✓`;
+    : `👋 ${currentProfile?.first_name || currentUser.email} · ${t("synced")}`;
 }
 
 async function pullCollection() {
@@ -618,6 +618,7 @@ async function loadProfile() {
       age: meta.age ?? pending?.age ?? null,
       phone: meta.phone || pending?.phone || null,
       catalog_pref: meta.catalog_pref || pending?.catalog_pref || "both",
+      language: meta.language || pending?.language || lang,
     };
     if (restored.first_name || restored.last_name || restored.phone || pending) {
       const { data: inserted } = await supabase.from("profiles")
@@ -636,7 +637,8 @@ async function loadProfile() {
       `input[name="pf-pref"][value="${currentProfile.catalog_pref}"]`);
     if (radio) radio.checked = true;
     $("#profile-hello").textContent =
-      `👋 Salut ${currentProfile.first_name || ""} !`.trim();
+      t("hello", currentProfile.first_name || "");
+    applyLang(currentProfile.language || lang);
     await applyPref(currentProfile.catalog_pref || "both");
   }
   renderAuth();
@@ -648,7 +650,7 @@ function renderAuth() {
   $("#profile-guest").hidden = logged;
   $("#profile-user").hidden = !logged;
   $("#auth-status").textContent = logged
-    ? `👋 ${currentProfile?.first_name || currentUser.email} · collection synchronisée ✓`
+    ? `👋 ${currentProfile?.first_name || currentUser.email} · ${t("synced")}`
     : "Collection sur cet appareil seulement. Crée ton compte dans Mon profil pour la retrouver partout.";
 }
 
@@ -701,6 +703,7 @@ $("#signup-form").addEventListener("submit", async (e) => {
     age: $("#su-age").value ? Number($("#su-age").value) : null,
     phone: $("#su-phone").value.trim() || null,
     catalog_pref: pref,
+    language: $("#su-lang").value,
   };
   authMessage("Création du compte…");
   const { data, error } = await supabase.auth.signUp({
@@ -779,10 +782,11 @@ $("#profile-form").addEventListener("submit", async (e) => {
     age: $("#pf-age").value ? Number($("#pf-age").value) : null,
     phone: $("#pf-phone").value.trim() || null,
     catalog_pref: pref,
+    language: $("#pf-lang").value,
     updated_at: new Date().toISOString(),
   });
   if (error) { $("#profile-status").textContent = `Oups : ${error.message}`; return; }
-  $("#profile-status").textContent = "Profil enregistré ✅";
+  $("#profile-status").textContent = t("profileSaved");
   await loadProfile();
 });
 
@@ -791,3 +795,7 @@ initAuth().catch(() => authMessage("Connexion au compte impossible pour le momen
 
 
 $("#detail-back").addEventListener("click", () => history.back());
+
+applyLang(lang);
+for (const id of ["#su-lang", "#pf-lang"])
+  $(id).addEventListener("change", (e) => { applyLang(e.target.value); renderAll(); renderAuth(); });
