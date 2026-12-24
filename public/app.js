@@ -157,8 +157,8 @@ function renderParts() {
   $("#parts").innerHTML = entries.slice(0, 100).map(({ p, c, qty }) => {
     const color = catalog.colors[String(c)] || { name: "?", rgb: "cccccc" };
     return `<div class="part">
-      <img src="${esc(partImg.get(key(p, c)) || "")}" alt="" loading="lazy">
-      <div class="info">
+      <img src="${esc(partImg.get(key(p, c)) || "")}" alt="" loading="lazy" data-open-part="${p}|${c}" style="cursor:pointer">
+      <div class="info" data-open-part="${p}|${c}" style="cursor:pointer">
         <div class="name">${esc(catalog.partNames[p] || p)}</div>
         <div class="meta"><span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)} · réf. ${esc(p)}</div>
       </div>
@@ -169,6 +169,27 @@ function renderParts() {
       </div>
     </div>`;
   }).join("") || `<p class="hint">Aucune pièce trouvée.</p>`;
+}
+
+function openPart(p, c) {
+  const color = catalog.colors[String(c)] || { name: "?", rgb: "cccccc" };
+  const qty = inventory().get(key(p, c)) || 0;
+  const containing = visibleSets()
+    .filter((set) => set.parts.some((part) => part.p === p))
+    .sort((a, b) => (state.ownedSets[b.num] ? 1 : 0) - (state.ownedSets[a.num] ? 1 : 0) || b.year - a.year);
+  const q = encodeURIComponent(p);
+  $("#modal-body").innerHTML = `
+    <img class="hero" src="${esc(partImg.get(key(p, c)) || "")}" alt="" style="max-height:220px;object-fit:contain">
+    <h2>${esc(catalog.partNames[p] || p)}</h2>
+    <p class="meta">Réf. ${esc(p)} · <span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)} · tu en as ${qty}</p>
+    <h3>Commander cette pièce</h3>
+    <p><a href="https://www.bricklink.com/v2/search.page?q=${q}" target="_blank" rel="noopener">BrickLink</a> ·
+    <a href="https://www.lego.com/fr-be/pick-and-build/pick-a-brick?query=${q}" target="_blank" rel="noopener">LEGO Pick a Brick</a></p>
+    <p class="hint">Vérifie la couleur (${esc(color.name)}) sur la page du vendeur, la référence seule ne la garantit pas.</p>
+    <h3>Boîtes qui contiennent cette pièce (${containing.length})</h3>
+    <div class="grid">${containing.slice(0, 60).map((set) => setCard(set)).join("") || "<p class=\"hint\">Aucune dans le catalogue affiché.</p>"}</div>`;
+  $("#modal").hidden = false;
+  $("#modal-body").scrollTop = 0;
 }
 
 function openSet(num) {
@@ -182,7 +203,7 @@ function openSet(num) {
       cov.missing.map((m) => {
         const color = catalog.colors[String(m.c)] || { name: "?", rgb: "cccccc" };
         const q = encodeURIComponent(m.p);
-        return `<li>${m.missing}× ${esc(catalog.partNames[m.p] || m.p)} ` +
+        return `<li>${m.missing}× <a href="#piece/${encodeURIComponent(m.p)}/${m.c}">${esc(catalog.partNames[m.p] || m.p)}</a> ` +
           `(<span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)}, réf. ${esc(m.p)}) ` +
           `<a href="https://www.bricklink.com/v2/search.page?q=${q}" target="_blank" rel="noopener">BrickLink</a> · ` +
           `<a href="https://www.lego.com/fr-be/pick-and-build/pick-a-brick?query=${q}" target="_blank" rel="noopener">LEGO Pick a Brick</a></li>`;
@@ -228,6 +249,9 @@ document.addEventListener("click", (e) => {
   if (booklet) { loadPdf(pdfState.set, Number(booklet.dataset.booklet)); return; }
   const t = e.target.closest("[data-open],[data-add-set],[data-remove-set],[data-set-qty],[data-part-qty]");
   if (!t) return;
+  const partEl = e.target.closest("[data-open-part]");
+  if (partEl) { const [p, c] = partEl.dataset.openPart.split("|");
+    location.hash = `piece/${encodeURIComponent(p)}/${c}`; return; }
   if (t.dataset.open) openSet(t.dataset.open);
   if (t.dataset.addSet) { state.ownedSets[t.dataset.addSet] = (state.ownedSets[t.dataset.addSet] || 0) + 1; save(); renderAll(); }
   if (t.dataset.removeSet) { delete state.ownedSets[t.dataset.removeSet]; save(); renderAll(); }
@@ -303,6 +327,7 @@ async function loadCatalog(file) {
   catalogKind = file === "all" ? "all" : "duplo";
   setByNum = new Map(catalog.sets.map((s) => [s.num, s]));
   renderAll();
+  routeFromHash();
 }
 
 async function applyPref(pref) {
@@ -661,3 +686,9 @@ $("#profile-form").addEventListener("submit", async (e) => {
 
 $("#auth-signout").addEventListener("click", () => supabase.auth.signOut());
 initAuth().catch(() => authMessage("Connexion au compte impossible pour le moment."));
+
+function routeFromHash() {
+  const m = location.hash.match(/^#piece\/([^/]+)\/(\d+)$/);
+  if (m && catalog) openPart(decodeURIComponent(m[1]), Number(m[2]));
+}
+window.addEventListener("hashchange", routeFromHash);
