@@ -260,9 +260,13 @@ function openSet(num) {
   showDetail();
   // Sets with several booklets get one button per booklet.
   fetch(`/api/pdf?set=${baseNum(set.num)}&list=1`).then((r) => r.json()).then(({ booklets }) => {
-    if (booklets > 1)
+    if (booklets > 1) {
       $("#booklets").innerHTML = Array.from({ length: booklets }, (_, i) =>
-        `<button data-booklet="${i}">${t("booklet", i + 1, booklets)}</button>`).join("");
+        `<button class="booklet-cover ${i === 0 ? "selected" : ""}" data-booklet="${i}">
+           <canvas data-cover="${i}"></canvas><span>${t("booklet", i + 1, booklets)}</span>
+         </button>`).join("");
+      renderBookletCovers(baseNum(set.num), booklets);
+    }
   }).catch(() => {});
   loadPdf(baseNum(set.num), 0);
 }
@@ -277,7 +281,11 @@ function renderAll() {
 
 document.addEventListener("click", (e) => {
   const booklet = e.target.closest("[data-booklet]");
-  if (booklet) { loadPdf(pdfState.set, Number(booklet.dataset.booklet)); return; }
+  if (booklet) {
+    document.querySelectorAll(".booklet-cover").forEach((b) =>
+      b.classList.toggle("selected", b === booklet));
+    loadPdf(pdfState.set, Number(booklet.dataset.booklet)); return;
+  }
   const partEl = e.target.closest("[data-open-part]");
   if (partEl) { const [p, c] = partEl.dataset.openPart.split("|");
     location.hash = `piece/${encodeURIComponent(p)}/${c}`; return; }
@@ -488,7 +496,7 @@ async function loadPdf(set, booklet) {
   pdfState.set = set;
   pdfState.page = 1;
   pdfState.zoom = 1;
-  $("#pdf-page").textContent = "Chargement…";
+  $("#pdf-page").textContent = t("loading");
   if (!pdfjsLib) {
     pdfjsLib = await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.mjs");
     pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -799,3 +807,25 @@ $("#detail-back").addEventListener("click", () => history.back());
 applyLang(lang);
 for (const id of ["#su-lang", "#pf-lang"])
   $(id).addEventListener("change", (e) => { applyLang(e.target.value); renderAll(); renderAuth(); });
+
+async function renderBookletCovers(set, count) {
+  if (!pdfjsLib) {
+    pdfjsLib = await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.mjs");
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.worker.min.mjs";
+  }
+  for (let i = 0; i < count; i++) {
+    try {
+      const doc = await pdfjsLib.getDocument({
+        url: `/api/pdf?set=${set}&i=${i}`, rangeChunkSize: 262144 }).promise;
+      const page = await doc.getPage(1);
+      const base = page.getViewport({ scale: 1 });
+      const scale = 220 / base.width;
+      const viewport = page.getViewport({ scale });
+      const canvas = document.querySelector(`[data-cover="${i}"]`);
+      if (!canvas) return;
+      canvas.width = viewport.width; canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+    } catch { /* cover stays blank, label still clickable */ }
+  }
+}
