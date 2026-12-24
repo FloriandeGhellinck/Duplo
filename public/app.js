@@ -11,6 +11,7 @@ if (!state) {
 function save() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
 
 let catalog = null;
+let currentView = "builds";
 let catalogKind = null; // "duplo" | "all"
 let catalogPref = localStorage.getItem("briquebox-pref") || "both";
 function visibleSets() {
@@ -187,6 +188,14 @@ function renderParts() {
   }).join("") || `<p class="hint">Aucune pièce trouvée.</p>`;
 }
 
+function showDetail() {
+  currentView = "detail";
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.remove("active"));
+  document.querySelectorAll(".view").forEach((v) =>
+    v.classList.toggle("active", v.id === "view-detail"));
+  window.scrollTo(0, 0);
+}
+
 function openPart(p, c) {
   const color = catalog.colors[String(c)] || { name: "?", rgb: "cccccc" };
   const qty = inventory().get(key(p, c)) || 0;
@@ -194,7 +203,7 @@ function openPart(p, c) {
     .filter((set) => set.parts.some((part) => part.p === p))
     .sort((a, b) => (state.ownedSets[b.num] ? 1 : 0) - (state.ownedSets[a.num] ? 1 : 0) || b.year - a.year);
   const q = encodeURIComponent(p);
-  $("#modal-body").innerHTML = `
+  $("#detail-body").innerHTML = `
     <img class="hero" src="${esc(partImg.get(key(p, c)) || "")}" alt="" style="max-height:220px;object-fit:contain">
     <h2>${esc(catalog.partNames[p] || p)}</h2>
     <p class="meta">Réf. ${esc(p)} · <span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)} · tu en as ${qty} (${baseQty(p, c)} via tes boîtes${(state.adjustments[key(p, c)] || 0) ? `, ajustement ${state.adjustments[key(p, c)] > 0 ? "+" : ""}${state.adjustments[key(p, c)]}` : ""})</p>
@@ -204,8 +213,7 @@ function openPart(p, c) {
     <p class="hint">Vérifie la couleur (${esc(color.name)}) sur la page du vendeur, la référence seule ne la garantit pas.</p>
     <h3>Boîtes qui contiennent cette pièce (${containing.length})</h3>
     <div class="grid">${containing.slice(0, 60).map((set) => setCard(set)).join("") || "<p class=\"hint\">Aucune dans le catalogue affiché.</p>"}</div>`;
-  $("#modal").hidden = false;
-  $("#modal-body").scrollTop = 0;
+  showDetail();
 }
 
 function openSet(num) {
@@ -216,17 +224,23 @@ function openSet(num) {
   const pct = Math.round(cov.pct * 100);
   const pdfPage = `https://www.lego.com/fr-be/service/building-instructions/${baseNum(set.num)}`;
   const missingHtml = cov.missing.length
-    ? `<h3>Il te manque ${cov.needed - cov.have} pièce(s)</h3><ul class="missing">` +
+    ? `<h3>Il te manque ${cov.needed - cov.have} pièce(s)</h3><div class="parts-list">` +
       cov.missing.map((m) => {
         const color = catalog.colors[String(m.c)] || { name: "?", rgb: "cccccc" };
         const q = encodeURIComponent(m.p);
-        return `<li>${m.missing}× <a href="#piece/${encodeURIComponent(m.p)}/${m.c}">${esc(catalog.partNames[m.p] || m.p)}</a> ` +
-          `(<span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)}, réf. ${esc(m.p)}) ` +
-          `<a href="https://www.bricklink.com/v2/search.page?q=${q}" target="_blank" rel="noopener">BrickLink</a> · ` +
-          `<a href="https://www.lego.com/fr-be/pick-and-build/pick-a-brick?query=${q}" target="_blank" rel="noopener">LEGO Pick a Brick</a></li>`;
-      }).join("") + "</ul><p class=\"hint\">Commande les pièces manquantes via BrickLink (neuf et occasion, souvent moins cher) ou LEGO Pick a Brick (neuf officiel). Vérifie la couleur sur la page du vendeur, la référence seule ne la garantit pas.</p>"
+        return `<div class="part">
+          <img src="${esc(partImg.get(key(m.p, m.c)) || "")}" alt="" loading="lazy" data-open-part="${m.p}|${m.c}" style="cursor:pointer">
+          <div class="info" data-open-part="${m.p}|${m.c}" style="cursor:pointer">
+            <div class="name">${esc(catalog.partNames[m.p] || m.p)}</div>
+            <div class="meta"><span class="swatch" style="background:#${color.rgb}"></span>${esc(color.name)} · réf. ${esc(m.p)}</div>
+            <div class="meta"><a href="https://www.bricklink.com/v2/search.page?q=${q}" target="_blank" rel="noopener" onclick="event.stopPropagation()">BrickLink</a> ·
+            <a href="https://www.lego.com/fr-be/pick-and-build/pick-a-brick?query=${q}" target="_blank" rel="noopener" onclick="event.stopPropagation()">LEGO Pick a Brick</a></div>
+          </div>
+          <div class="qty"><strong>×${m.missing}</strong></div>
+        </div>`;
+      }).join("") + "</div><p class=\"hint\">Clique sur une pièce pour sa page. Vérifie la couleur sur la page du vendeur, la référence seule ne la garantit pas.</p>"
     : `<p><strong>Tu as toutes les pièces. À toi de construire !</strong></p>`;
-  $("#modal-body").innerHTML = `
+  $("#detail-body").innerHTML = `
     <img class="hero" src="${esc(set.img)}" alt="">
     <h2>${esc(set.name)}</h2>
     <p class="meta">${baseNum(set.num)} · ${set.year} · ${esc(set.theme)} · ${set.numParts} pièces · constructible à ${pct} % avec ton inventaire actuel</p>
@@ -243,7 +257,7 @@ function openSet(num) {
       <div id="pdf-stage"><canvas id="pdf-canvas"></canvas></div>
     </div>
     <p class="hint">Notice servie directement ici. <a href="${pdfPage}" target="_blank" rel="noopener">Version sur LEGO.com</a> si besoin.</p>`;
-  $("#modal").hidden = false;
+  showDetail();
   // Sets with several booklets get one button per booklet.
   fetch(`/api/pdf?set=${baseNum(set.num)}&list=1`).then((r) => r.json()).then(({ booklets }) => {
     if (booklets > 1)
@@ -293,7 +307,6 @@ document.addEventListener("click", (e) => {
 // donc un refresh (ou un lien partagé) retombe exactement au même endroit.
 const VIEW_HASH = { builds: "constructions", sets: "boites", parts: "pieces", profile: "profil" };
 const HASH_VIEW = Object.fromEntries(Object.entries(VIEW_HASH).map(([k, v]) => [v, k]));
-let currentView = "builds";
 let applyingHash = false;
 
 function showView(view) {
@@ -776,3 +789,5 @@ $("#profile-form").addEventListener("submit", async (e) => {
 $("#auth-signout").addEventListener("click", () => supabase.auth.signOut());
 initAuth().catch(() => authMessage("Connexion au compte impossible pour le moment."));
 
+
+$("#detail-back").addEventListener("click", () => history.back());

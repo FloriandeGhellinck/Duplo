@@ -1,6 +1,6 @@
 // Réseau d'abord pour l'app (toujours la dernière version),
 // cache d'abord pour les catalogues (gros et stables).
-const VERSION = "briquebox-v18";
+const VERSION = "briquebox-v19";
 const SHELL = ["./", "index.html", "style.css", "app.js", "icon.svg",
                "manifest.webmanifest", "catalog.json"];
 
