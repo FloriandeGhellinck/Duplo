@@ -60,7 +60,7 @@ function coverage(set, inv, ignoreColor) {
 
 function setCard(set, extra = "") {
   const owned = state.ownedSets[set.num] || 0;
-  return `<article class="card">
+  return `<article class="card ${owned ? "owned-card" : "not-owned-card"}">
     <img src="${esc(set.img)}" alt="" loading="lazy">
     <h3>${esc(set.name)}</h3>
     <div class="meta">${baseNum(set.num)} · ${set.year} · ${esc(set.theme)} · ${set.numParts} pièces</div>
