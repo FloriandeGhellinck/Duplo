@@ -248,11 +248,11 @@ function renderAll() {
 document.addEventListener("click", (e) => {
   const booklet = e.target.closest("[data-booklet]");
   if (booklet) { loadPdf(pdfState.set, Number(booklet.dataset.booklet)); return; }
-  const t = e.target.closest("[data-open],[data-add-set],[data-remove-set],[data-set-qty],[data-part-qty]");
-  if (!t) return;
   const partEl = e.target.closest("[data-open-part]");
   if (partEl) { const [p, c] = partEl.dataset.openPart.split("|");
     location.hash = `piece/${encodeURIComponent(p)}/${c}`; return; }
+  const t = e.target.closest("[data-open],[data-add-set],[data-remove-set],[data-set-qty],[data-part-qty]");
+  if (!t) return;
   if (t.dataset.open) openSet(t.dataset.open);
   if (t.dataset.addSet) { state.ownedSets[t.dataset.addSet] = (state.ownedSets[t.dataset.addSet] || 0) + 1; save(); renderAll(); }
   if (t.dataset.removeSet) { delete state.ownedSets[t.dataset.removeSet]; save(); renderAll(); }
