@@ -225,3 +225,9 @@ nav button { flex:1; padding:10px 6px 8px; font-size:.98rem; white-space:nowrap;
   font-family:"Baloo 2","Nunito",sans-serif; font-weight:700; color:var(--ink); }
 .booklet-cover canvas { width:130px; height:auto; border-radius:8px; background:var(--sky); }
 .booklet-cover.selected { border-color:#2e7d32; box-shadow:0 5px 0 rgba(46,125,50,.35); }
+
+/* Couvertures compactes, côte à côte */
+#booklets { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:10px; }
+.booklet-cover { padding:6px; font-size:.85rem; background:#fff !important; box-shadow:none; }
+.booklet-cover canvas { width:100%; }
+.booklet-cover.selected { background:#e8f5e9 !important; }
