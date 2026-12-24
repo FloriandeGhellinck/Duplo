@@ -1,6 +1,6 @@
-// Cache-first for the app shell and catalogs: repeat visits open instantly.
-// Bump VERSION when the shell changes incompatibly.
-const VERSION = "briquebox-v14";
+// Réseau d'abord pour l'app (toujours la dernière version),
+// cache d'abord pour les catalogues (gros et stables).
+const VERSION = "briquebox-v15";
 const SHELL = ["./", "index.html", "style.css", "app.js", "icon.svg",
                "manifest.webmanifest", "catalog.json"];
 
@@ -18,12 +18,19 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
-  e.respondWith(
-    caches.match(e.request).then((hit) => {
+  const isCatalog = url.pathname.includes("catalog");
+  if (isCatalog) {
+    e.respondWith(caches.match(e.request).then((hit) => {
       const refresh = fetch(e.request).then((res) => {
         if (res.ok) caches.open(VERSION).then((c) => c.put(e.request, res.clone()));
         return res;
       }).catch(() => hit);
       return hit || refresh;
     }));
+  } else {
+    e.respondWith(fetch(e.request).then((res) => {
+      if (res.ok) caches.open(VERSION).then((c) => c.put(e.request, res.clone()));
+      return res;
+    }).catch(() => caches.match(e.request)));
+  }
 });
