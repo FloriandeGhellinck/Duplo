@@ -5,7 +5,7 @@
 const LS_KEY = "briquebox-v1";
 let state = JSON.parse(localStorage.getItem(LS_KEY) || "null");
 if (!state) {
-  state = { ownedSets: { "10914-1": 1, "10473-1": 1 }, adjustments: {} };
+  state = { ownedSets: {}, adjustments: {} };
   save();
 }
 function save() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
@@ -536,7 +536,20 @@ async function initAuth() {
   const { data } = await supabase.auth.getSession();
   currentUser = data.session?.user || null;
   if (currentUser) await onLogin(); else renderAuth();
-  supabase.auth.onAuthStateChange(async (_event, session) => {
+  supabase.auth.onAuthStateChange(async (event, session) => {
+    if (event === "PASSWORD_RECOVERY") {
+      currentUser = session?.user || null;
+      document.body.classList.add("guest");
+      $("#profile-guest").hidden = false;
+      $("#profile-user").hidden = true;
+      $("#auth-login").hidden = true;
+      $("#auth-signup").hidden = true;
+      $("#auth-reset").hidden = false;
+      document.querySelector('[data-view="profile"]').click();
+      authMessage("Choisis ton nouveau mot de passe.");
+      $("#reset-password").focus();
+      return;
+    }
     const was = currentUser?.id;
     currentUser = session?.user || null;
     if (currentUser && currentUser.id !== was) await onLogin();
@@ -599,6 +612,31 @@ $("#signin-form").addEventListener("submit", async (e) => {
   });
   if (error) { authMessage(`Oups : ${error.message}`); return; }
   authMessage("");
+  document.querySelector('[data-view="builds"]').click();
+});
+
+$("#forgot-password").addEventListener("click", async () => {
+  const email = $("#si-email").value.trim();
+  if (!email) { authMessage("Écris d'abord ton email ci-dessus, puis touche « Mot de passe oublié ? »."); $("#si-email").focus(); return; }
+  authMessage("Envoi du lien de réinitialisation…");
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin,
+  });
+  authMessage(error ? `Oups : ${error.message}`
+    : "Lien envoyé ! Ouvre l'email reçu et touche le lien pour choisir un nouveau mot de passe.");
+});
+
+$("#reset-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  authMessage("Enregistrement…");
+  const { error } = await supabase.auth.updateUser({
+    password: $("#reset-password").value,
+  });
+  if (error) { authMessage(`Oups : ${error.message}`); return; }
+  $("#auth-reset").hidden = true;
+  $("#auth-login").hidden = false;
+  authMessage("");
+  await onLogin();
   document.querySelector('[data-view="builds"]').click();
 });
 

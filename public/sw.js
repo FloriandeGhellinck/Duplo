@@ -1,6 +1,6 @@
 // Cache-first for the app shell and catalogs: repeat visits open instantly.
 // Bump VERSION when the shell changes incompatibly.
-const VERSION = "briquebox-v7";
+const VERSION = "briquebox-v8";
 const SHELL = ["./", "index.html", "style.css", "app.js", "icon.svg",
                "manifest.webmanifest", "catalog.json"];
 
