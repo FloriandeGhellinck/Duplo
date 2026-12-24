@@ -420,7 +420,7 @@ function decode(data) {
 }
 
 async function loadCatalog(file) {
-  $("#summary").textContent = "Chargement du catalogue…";
+  $("#summary").textContent = t("loadingCatalog");
   if (file === "all") {
     // Full catalog is split in chunks (GitHub file-size limit); merge them.
     const chunks = await Promise.all(['1a', '1b', 2, 3, 4, 5, 6].map(async (i) =>
@@ -509,7 +509,7 @@ async function loadPdf(set, booklet) {
     }).promise;
     renderPdfPage();
   } catch {
-    $("#pdf-page").textContent = "Notice introuvable chez LEGO pour ce set.";
+    $("#pdf-page").textContent = t("manualNotFound");
   }
 }
 

@@ -94,7 +94,7 @@ const DYNAMIC = {
     nothingFound: "Rien trouvé. Ajoute des boîtes ou des pièces, puis reviens ici.",
     searchBuild: "Chercher une construction (nom ou numéro)…",
     searchBox: "Ajouter une boîte : numéro ou nom (ex. 10914)…",
-    searchPiece: "Chercher une pièce (nom ou référence)…",
+    searchPiece: "Chercher une pièce (nom ou référence)…", loadingCatalog: "Chargement du catalogue…", manualNotFound: "Notice introuvable chez LEGO pour ce set.",
   },
   nl: { pieces: "onderdelen", inCollection: "In mijn collectie", buildable: "✓ 100 % bouwbaar",
     missingBadge: (pct, n) => `${pct} % · ${n} onderdeel(en) ontbreken`, seePdf: "Bekijken & PDF",
@@ -117,7 +117,7 @@ const DYNAMIC = {
     nothingFound: "Niets gevonden. Voeg dozen of onderdelen toe en kom terug.",
     searchBuild: "Zoek een bouwset (naam of nummer)…",
     searchBox: "Doos toevoegen: nummer of naam (bv. 10914)…",
-    searchPiece: "Zoek een onderdeel (naam of referentie)…",
+    searchPiece: "Zoek een onderdeel (naam of referentie)…", loadingCatalog: "Catalogus laden…", manualNotFound: "Handleiding niet gevonden bij LEGO voor deze set.",
   },
   en: { pieces: "pieces", inCollection: "In my collection", buildable: "✓ 100% buildable",
     missingBadge: (pct, n) => `${pct}% · ${n} piece(s) missing`, seePdf: "View & PDF",
@@ -140,7 +140,7 @@ const DYNAMIC = {
     nothingFound: "Nothing found. Add boxes or pieces, then come back.",
     searchBuild: "Search a build (name or number)…",
     searchBox: "Add a box: number or name (e.g. 10914)…",
-    searchPiece: "Search a piece (name or reference)…",
+    searchPiece: "Search a piece (name or reference)…", loadingCatalog: "Loading catalogue…", manualNotFound: "Instructions not found at LEGO for this set.",
   },
 };
 
