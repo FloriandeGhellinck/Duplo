@@ -194,6 +194,7 @@ function openPart(p, c) {
 
 function openSet(num) {
   const set = setByNum.get(num);
+  if (!location.hash.startsWith("#boite/")) history.pushState(null, "", `#boite/${encodeURIComponent(num)}`);
   const ignoreColor = $("#ignore-color").checked;
   const cov = coverage(set, inventory(ignoreColor), ignoreColor);
   const pct = Math.round(cov.pct * 100);
@@ -270,27 +271,97 @@ document.addEventListener("click", (e) => {
   }
 });
 
-$("#tabs").addEventListener("click", (e) => {
+// --- Navigation par URL : chaque écran, recherche et filtre vit dans le hash,
+// donc un refresh (ou un lien partagé) retombe exactement au même endroit.
+const VIEW_HASH = { builds: "constructions", sets: "boites", parts: "pieces", profile: "profil" };
+const HASH_VIEW = Object.fromEntries(Object.entries(VIEW_HASH).map(([k, v]) => [v, k]));
+let currentView = "builds";
+let applyingHash = false;
+
+function showView(view) {
+  currentView = view;
+  document.querySelectorAll("#tabs button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.view === view));
+  document.querySelectorAll(".view").forEach((v) =>
+    v.classList.toggle("active", v.id === `view-${view}`));
+  renderAll();
+}
+
+function hashForState() {
+  const params = new URLSearchParams();
+  if (currentView === "builds") {
+    const q = $("#build-search").value.trim();
+    if (q) params.set("q", q);
+    if ($("#ignore-color").checked) params.set("couleurs", "ignorees");
+    if ($("#only-buildable").checked) params.set("complet", "1");
+    if ($("#year-filter").value !== "2019") params.set("annee", $("#year-filter").value);
+  } else if (currentView === "sets") {
+    const q = $("#set-search").value.trim();
+    if (q) params.set("q", q);
+  } else if (currentView === "parts") {
+    const q = $("#part-search").value.trim();
+    if (q) params.set("q", q);
+    if (!$("#parts-owned-only").checked) params.set("toutes", "1");
+  }
+  const qs = params.toString();
+  return `#${VIEW_HASH[currentView]}${qs ? "?" + qs : ""}`;
+}
+
+function syncHash() {
+  if (applyingHash) return;
+  history.replaceState(null, "", hashForState());
+}
+
+function routeFromHash() {
+  const raw = location.hash.replace(/^#/, "");
+  const piece = raw.match(/^piece\/([^/]+)\/(\d+)$/);
+  if (piece) { if (catalog) openPart(decodeURIComponent(piece[1]), Number(piece[2])); return; }
+  const set = raw.match(/^boite\/(.+)$/);
+  if (set) { if (catalog) openSet(decodeURIComponent(set[1])); return; }
+  const [path, qs] = raw.split("?");
+  const view = HASH_VIEW[path] || "builds";
+  const params = new URLSearchParams(qs || "");
+  applyingHash = true;
+  $("#build-search").value = view === "builds" ? params.get("q") || "" : $("#build-search").value;
+  $("#set-search").value = view === "sets" ? params.get("q") || "" : $("#set-search").value;
+  $("#part-search").value = view === "parts" ? params.get("q") || "" : $("#part-search").value;
+  if (view === "builds") {
+    $("#ignore-color").checked = params.get("couleurs") === "ignorees";
+    $("#only-buildable").checked = params.get("complet") === "1";
+    $("#year-filter").value = params.get("annee") || localStorage.getItem("briquebox-year") || "2019";
+  }
+  if (view === "parts") $("#parts-owned-only").checked = params.get("toutes") !== "1";
+  $("#modal").hidden = true;
+  showView(view);
+  applyingHash = false;
+}
+window.addEventListener("hashchange", routeFromHash);
+
+document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-view]");
   if (!btn) return;
-  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b === btn));
-  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${btn.dataset.view}`));
-  renderAll();
+  showView(btn.dataset.view);
+  history.pushState(null, "", hashForState());
 });
 let searchTimer;
 for (const id of ["build-search", "set-search", "part-search"])
   $(`#${id}`).addEventListener("input", () => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(renderAll, 200);
+    searchTimer = setTimeout(() => { renderAll(); syncHash(); }, 200);
   });
 $("#year-filter").value = localStorage.getItem("briquebox-year") || "2019";
 $("#year-filter").addEventListener("change", (e) => {
-  localStorage.setItem("briquebox-year", e.target.value); renderBuilds();
+  localStorage.setItem("briquebox-year", e.target.value); renderBuilds(); syncHash();
 });
 for (const id of ["ignore-color", "only-buildable", "parts-owned-only"])
-  $(`#${id}`).addEventListener("change", renderAll);
-$("#modal-close").addEventListener("click", () => { $("#modal").hidden = true; });
-$("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("#modal").hidden = true; });
+  $(`#${id}`).addEventListener("change", () => { renderAll(); syncHash(); });
+$("#modal-close").addEventListener("click", () => {
+  $("#modal").hidden = true;
+  history.replaceState(null, "", hashForState());
+});
+$("#modal").addEventListener("click", (e) => {
+  if (e.target.id === "modal") { $("#modal").hidden = true; history.replaceState(null, "", hashForState()); }
+});
 
 function decode(data) {
   // Format v2: index-based parts, image URLs stored as suffixes.
@@ -687,8 +758,3 @@ $("#profile-form").addEventListener("submit", async (e) => {
 $("#auth-signout").addEventListener("click", () => supabase.auth.signOut());
 initAuth().catch(() => authMessage("Connexion au compte impossible pour le moment."));
 
-function routeFromHash() {
-  const m = location.hash.match(/^#piece\/([^/]+)\/(\d+)$/);
-  if (m && catalog) openPart(decodeURIComponent(m[1]), Number(m[2]));
-}
-window.addEventListener("hashchange", routeFromHash);
