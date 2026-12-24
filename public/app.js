@@ -298,19 +298,12 @@ async function loadCatalog(file) {
 
 async function applyPref(pref) {
   catalogPref = pref;
-  $("#catalog-select").value = pref === "duplo" ? "catalog.json" : "all";
   localStorage.setItem("briquebox-pref", pref);
   const need = pref === "duplo" ? "duplo" : "all";
   if (catalogKind !== need)
     await loadCatalog(need === "all" ? "all" : "catalog.json");
   else if (catalog) renderAll();
 }
-
-const CATALOG_KEY = "briquebox-catalog";
-$("#catalog-select").addEventListener("change", (e) => {
-  applyPref(e.target.value === "all" ? "both" : "duplo").catch(() =>
-    { $("#summary").textContent = "Impossible de charger le catalogue."; });
-});
 
 // Backup: the collection only lives in this browser's localStorage, so let
 // Florian export it to a file and import it on another device.

@@ -22,15 +22,6 @@
   </div>
 </header>
 
-<div id="catalog-bar" class="toolbar" style="max-width:1100px;margin:auto;padding:0 16px">
-  <label class="check">Catalogue :
-    <select id="catalog-select">
-      <option value="catalog.json">DUPLO seulement</option>
-      <option value="all">Tout LEGO (20 000 sets, chargement plus long)</option>
-    </select>
-  </label>
-</div>
-
 <nav id="tabs">
   <button data-view="builds" class="active">Constructions</button>
   <button data-view="sets">Mes boîtes</button>
@@ -83,6 +74,7 @@
           <label>Email <input id="si-email" type="email" required autocomplete="email" placeholder="toi@exemple.be"></label>
           <label>Mot de passe <input id="si-password" type="password" required autocomplete="current-password" placeholder="••••••••"></label>
           <button class="action big" type="submit">Se connecter</button>
+          <button class="link-button" id="forgot-password" type="button">Mot de passe oublié ?</button>
         </form>
         <div class="auth-sep"><span>pas encore de compte ?</span></div>
         <button class="action secondary big" id="show-signup" type="button">Créer un compte</button>
@@ -109,6 +101,12 @@
         </form>
         <div class="auth-sep"><span>déjà un compte ?</span></div>
         <button class="action secondary big" id="show-login" type="button">Se connecter</button>
+      </div>
+      <div id="auth-reset" hidden>
+        <form id="reset-form" class="profile-form">
+          <label>Nouveau mot de passe <input id="reset-password" type="password" required minlength="6" autocomplete="new-password" placeholder="6 caractères minimum"></label>
+          <button class="action big" type="submit">Enregistrer le nouveau mot de passe</button>
+        </form>
       </div>
       <p id="auth-message" class="hint" role="status"></p>
     </div>
